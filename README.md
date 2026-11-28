@@ -11,6 +11,14 @@
 Rust tooling to drive [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/)
 (`sbx`) through the private `sandboxd` Unix socket, without the `sbx` CLI.
 
+> [!WARNING]
+> **Not 1.0 yet.** The public API of the crates still moves: until 1.0, a minor
+> release (0.4 to 0.5, for instance) may break it, as semantic versioning
+> allows below 1.0, and releases can follow one another quickly. The three
+> crates are released together, at one version, and each requires the others
+> at that exact version: depend on all of them at the same version, and read
+> the `CHANGELOG.md` of each crate before upgrading.
+
 ```text
 docker-sandbox/            the library: a typed async client of the socket
 docker-sandbox-kit/        the kit packages it replays, forged or compiled
