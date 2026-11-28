@@ -64,6 +64,65 @@ arguments, and `KitCompiler` compiles it once with the CLI. To give the agent an
 API key of your own, use a `ProxiedKey`: the sandbox only holds a placeholder,
 and the proxy writes the key into the requests to the hosts of the key.
 
+### The same task, described as data
+
+[`docker-sandbox-blueprint`](../docker-sandbox-blueprint/README.md) puts these
+steps together: a `SandboxSpec` says what the sandbox receives, checked before
+anything is created, and one call launches it, forging its kit, creating and
+starting the sandbox, applying its network rules and pushing its keys to the
+proxy. The `Lease` it returns owns the sandbox, and a launch given up on the
+way removes what it created:
+
+```rust,ignore
+use std::time::Duration;
+
+use docker_sandbox_blueprint::prelude::*;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let client = Client::connect().await?;
+
+    // What the sandbox receives, as data: the claude kit, forged without the
+    // CLI, the repository mounted at its own path, a host refused from the
+    // creation on, and the keys Claude Code takes, as its profile says.
+    let spec = SandboxSpec::agent(Agent::Claude)
+        .with_workspace("/srv/repo")
+        .with_network_deny(["*.pastebin.com"])
+        .with_agent_keys();
+
+    // The values of the keys come from the environment, at launch only: the
+    // spec holds nothing secret, and a key the environment does not hold is
+    // left out, for the credential the daemon holds for the kit.
+    let keys = Keys::from_env(&spec);
+    let lease = spec.launch(&client, "job-42", &keys).await?;
+
+    // Claude Code, unattended, with the command its profile gives.
+    let agent = lease.agent().ok_or("the kit declares no agent")?;
+    let headless = Agent::Claude
+        .headless(agent, "Run the tests, fix what fails, and summarize the fix.")
+        .ok_or("claude runs a prompt unattended")?;
+    let output = lease
+        .sandbox()
+        .exec(
+            &ExecSpec::new(headless.command)
+                .with_working_dir("/srv/repo")
+                .with_timeout(Duration::from_secs(900)),
+        )
+        .await?
+        .check()?;
+    println!("{}", output.stdout);
+
+    // The sandbox goes, its rules and keys with it.
+    lease.shutdown().await?;
+    Ok(())
+}
+```
+
+The block is not compiled with this crate, which does not depend on the
+blueprint; the [README of `docker-sandbox-blueprint`](../docker-sandbox-blueprint/README.md)
+holds the rules of a spec, the steps of a launch and the form a program in
+another language writes.
+
 > This project is not affiliated with Docker, Inc. The `sandboxd` socket API is
 > private and changes with every `sbx` release: the audit tool of this
 > repository keeps a map of it per version, and the library is validated
@@ -119,9 +178,9 @@ allow-lists are unknown.
 
 The [examples](../examples/README.md) of the repository are complete programs,
 one crate each: the basics, shell sandboxes (commands, files, network policy,
-ports, interactive shell, events), kits forged without the CLI, and every
-coding agent `sbx` knows, its kit forged through the socket, with and without
-an MCP server.
+ports, interactive shell, events), kits forged without the CLI, every coding
+agent `sbx` knows, its kit forged through the socket, with and without an MCP
+server, and `blueprint`, an agentic task launched from a `SandboxSpec`.
 
 ## Requirements
 
@@ -133,7 +192,9 @@ an MCP server.
 ## Repository
 
 This crate is the library of the [docker-sandbox](../README.md) repository,
-next to its examples and the audit tool that keeps the map of the daemon API.
+next to `docker-sandbox-kit` and `docker-sandbox-blueprint`, released with it
+at the same version, its examples and the audit tool that keeps the map of the
+daemon API.
 The audit's [README](../audit/README.md) is the workflow to follow when `sbx`
 changes.
 
