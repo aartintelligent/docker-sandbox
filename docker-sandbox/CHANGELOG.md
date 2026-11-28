@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0](https://github.com/aartintelligent/docker-sandbox/compare/v0.4.0...v0.5.0) - 2026-11-28
+
+### Documentation
+
+- *(workspace)* present the blueprint in the client readme, and say 1.0 is not out yet ([#88](https://github.com/aartintelligent/docker-sandbox/pull/88))
+
+### Fixed
+
+- *(workspace)* require one exact version between the published crates ([#74](https://github.com/aartintelligent/docker-sandbox/pull/74))
+
 ## [0.4.0](https://github.com/aartintelligent/docker-sandbox/compare/v0.3.1...v0.4.0) - 2026-11-28
 
 ### Added
