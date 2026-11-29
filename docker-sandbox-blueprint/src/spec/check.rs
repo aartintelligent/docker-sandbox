@@ -61,9 +61,8 @@ impl SandboxSpec {
     /// The rules:
     ///
     /// - exactly one of `agent`, `base` and `package`;
-    /// - a package that suits the daemon, given no `args`, and holding no
-    ///   mixin of its own when the spec adds some, as the forge takes its
-    ///   base kit alone;
+    /// - a package that suits the daemon, given no `args`, as it keeps the
+    ///   arguments it was compiled with;
     /// - MCP servers for an agent `Mixin::mcp` takes them for: claude,
     ///   copilot or opencode, named by `agent` or declared by the package;
     /// - every host of `network` a host pattern, which the daemon would
@@ -129,18 +128,9 @@ impl SandboxSpec {
                 if prepared.mixins.is_empty() {
                     return Ok(Kit::Package(package));
                 }
-                // The forge takes the base kit of a package alone: the mixins
-                // compiled into it would be dropped without a word.
-                let kits = package.kit_refs();
-                if kits.len() > 1 {
-                    return Err(invalid(format!(
-                        "package: the package composes mixins of its own ({}), and the spec \
-                         adds others: launch it as it is, or give the package of its base kit \
-                         alone",
-                        kits[1..].join(", ")
-                    )));
-                }
-                KitForge::new(client.clone()).with_base_package(package)
+                // Every kit of the package, its mixins and their images
+                // included, under the mixins of the spec.
+                KitForge::new(client.clone()).with_package(package)
             }
         };
         for (name, value) in &self.args {

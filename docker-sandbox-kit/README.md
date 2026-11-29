@@ -182,7 +182,9 @@ writes it beside `dir` and renames it into place.
 A package on disk is taken again by `KitPackage::open` for the next
 sandboxes, without forging it again. `KitForge::with_base_package` takes its
 base kit, forged or compiled, for another composition, without pulling the
-image again. A forged package is tied to the API of the daemon it was forged
+image again, and `KitForge::with_package` takes every kit of it, the mixins a
+compiled package holds and their images included: a kit only the CLI
+resolves, compiled once, takes mixins forged in code all the same. A forged package is tied to the API of the daemon it was forged
 for and to the version of the crate that forged it, a compiled one to the
 `sbx` version that compiled it: `KitPackage::suits` says whether a package
 still suits a daemon, or is to be made again.

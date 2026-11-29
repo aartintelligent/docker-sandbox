@@ -120,13 +120,15 @@ struct CompiledWith {
 struct ImageEntry {
     /// Path of its archive in the package.
     file: String,
-    /// Name the daemon stores it under.
-    #[serde(rename = "ref")]
-    reference: String,
-    /// Digest of its manifest.
-    manifest_digest: String,
-    /// Size of its archive, in bytes.
-    bytes: usize,
+    /// Name the daemon stores it under, when known.
+    #[serde(rename = "ref", skip_serializing_if = "Option::is_none")]
+    reference: Option<String>,
+    /// Digest of its manifest, for an image forged here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    manifest_digest: Option<String>,
+    /// Size of its archive, in bytes, for an image forged here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bytes: Option<usize>,
 }
 
 impl Producer {
@@ -352,12 +354,19 @@ enum Base {
     Cli(String),
     /// The first kit of a compiled package.
     Package(KitPackage),
+    /// Every kit of a compiled package, with its images.
+    WholePackage(KitPackage),
 }
 
 /// The base kit of a package, checked before it is forged.
 enum CheckedBase<'a> {
     /// A compiled package.
-    Package(&'a KitPackage),
+    Package {
+        /// The package.
+        package: &'a KitPackage,
+        /// Whether every kit of the package is kept, or its first alone.
+        whole: bool,
+    },
     /// A published kit.
     Published {
         /// Its reference, as given or as the daemon names it for an agent.
@@ -369,15 +378,19 @@ enum CheckedBase<'a> {
     },
 }
 
-/// The base kit of a package being forged.
+/// The base kit of a package being forged, and the kits of a package kept
+/// with it.
 struct ResolvedBase {
     /// Creation template, named `{{name}}`, without `kits` and
     /// `kit_artifacts`.
     request: CreateRequest,
-    /// Reference of the kit, the first entry of `kits`.
-    reference: String,
-    /// The kit artifact, the first entry of `kit_artifacts`.
-    artifact: Value,
+    /// References of the kits, the first entries of `kits`: the base kit,
+    /// then the kits of a package kept with it.
+    references: Vec<String>,
+    /// Their artifacts, the first entries of `kit_artifacts`.
+    artifacts: Vec<Value>,
+    /// The images of the kits of a package kept with it.
+    images: Vec<PackageImage>,
     /// The published reference it was rebuilt from, if it was.
     image: Option<String>,
 }
@@ -485,10 +498,41 @@ impl KitForge {
 
     /// Takes the base kit, the first kit, of `package`: compiled once with
     /// `KitCompiler` (feature `compiler`) or `audit kit-compile`. Its
-    /// other kits and their images are left out.
+    /// other kits and their images are left out; [`KitForge::with_package`]
+    /// keeps them.
     #[must_use]
     pub fn with_base_package(mut self, package: KitPackage) -> Self {
         self.base = Some(Base::Package(package));
+        self
+    }
+
+    /// Takes every kit of `package`, compiled once with `KitCompiler`
+    /// (feature `compiler`) or `audit kit-compile`: its base kit and its
+    /// mixins, with their artifacts and their images, then composes the
+    /// mixins of the forge after them. A kit only the CLI resolves, a mixin
+    /// given by image or Git or a local base kit, is compiled once and takes
+    /// mixins forged in code all the same.
+    ///
+    /// ```no_run
+    /// # async fn run(client: docker_sandbox::Client) -> docker_sandbox_kit::Result<()> {
+    /// use docker_sandbox::kit::KitPackage;
+    /// use docker_sandbox_kit::{KitDescriptor, KitForge, Mixin};
+    ///
+    /// // A shell kit compiled with a mixin of a Git repository.
+    /// let compiled = KitPackage::open("/var/lib/kits/shell+acme")?;
+    /// let deny = Mixin::new("/kits/deny", KitDescriptor::mixin("Deny").with_network_deny(["*.pastebin.com"]))?;
+    /// let package = KitForge::new(client.clone())
+    ///     .with_package(compiled)
+    ///     .with_mixin(deny)
+    ///     .build()
+    ///     .await?;
+    /// assert_eq!(package.kit_refs().len(), 3);
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn with_package(mut self, package: KitPackage) -> Self {
+        self.base = Some(Base::WholePackage(package));
         self
     }
 
@@ -552,12 +596,17 @@ impl KitForge {
     /// As [`KitForge::forge`], but for the writing of the package.
     pub async fn build(&self) -> Result<KitPackage> {
         let base = self.resolve_base().await?;
-        let base_name = base
-            .artifact
-            .pointer("/manifest/name")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let mut names = BTreeSet::from([base_name.to_owned()]);
+        let mut names: BTreeSet<String> = base
+            .artifacts
+            .iter()
+            .map(|artifact| {
+                artifact
+                    .pointer("/manifest/name")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned()
+            })
+            .collect();
         for mixin in &self.mixins {
             if !names.insert(mixin.name.clone()) {
                 return Err(Error::Forge(format!(
@@ -567,8 +616,8 @@ impl KitForge {
             }
         }
 
-        let mut kits = vec![base.reference.clone()];
-        let mut artifacts = vec![base.artifact];
+        let mut kits = base.references;
+        let mut artifacts = base.artifacts;
         let mut images = Vec::new();
         for mixin in &self.mixins {
             let image = oci::source_image(&mixin.spec, &mixin.descriptor);
@@ -584,31 +633,46 @@ impl KitForge {
             images.push(image);
         }
 
+        // The images of the kits of a package kept with the base kit come
+        // first, as they are, then those forged here.
+        let kept = base
+            .images
+            .iter()
+            .map(|image| (image.reference.clone(), None, None));
+        let forged = images.iter().map(|image| {
+            (
+                Some(image.reference.clone()),
+                Some(image.manifest_digest.clone()),
+                Some(image.archive.len()),
+            )
+        });
         let metadata = Metadata {
             forged_by: Producer::this_crate(),
             compiled_with: CompiledWith {
                 api_version: self.client.health().api_version.clone(),
             },
-            base: base.reference,
+            base: kits.first().cloned().unwrap_or_default(),
             base_image: base.image,
             mixins: kits[1..].to_vec(),
-            images: images
-                .iter()
+            images: kept
+                .chain(forged)
                 .enumerate()
-                .map(|(index, image)| ImageEntry {
+                .map(|(index, (reference, manifest_digest, bytes))| ImageEntry {
                     file: image_file(index),
-                    reference: image.reference.clone(),
-                    manifest_digest: image.manifest_digest.clone(),
-                    bytes: image.archive.len(),
+                    reference,
+                    manifest_digest,
+                    bytes,
                 })
                 .collect(),
         };
         let mut request = base.request;
         request.kits = kits;
         request.kit_artifacts = artifacts;
-        let images = images
-            .into_iter()
-            .map(|image| PackageImage::in_memory(image.reference, image.archive));
+        let images = base.images.into_iter().chain(
+            images
+                .into_iter()
+                .map(|image| PackageImage::in_memory(image.reference, image.archive)),
+        );
         KitPackage::in_memory(to_json(&request), to_json(&metadata), images).map_err(Error::from)
     }
 
@@ -652,7 +716,7 @@ impl KitForge {
                  `with_base_package`"
                     .to_owned(),
             )),
-            Some(Base::Package(package)) => {
+            Some(Base::Package(package) | Base::WholePackage(package)) => {
                 if !self.args.is_empty() {
                     return Err(Error::Forge(
                         "kit arguments apply to a published base kit: a compiled package holds \
@@ -666,7 +730,10 @@ impl KitForge {
                     ));
                 }
                 self.check_policy(None).await?;
-                Ok(CheckedBase::Package(package))
+                Ok(CheckedBase::Package {
+                    package,
+                    whole: matches!(self.base, Some(Base::WholePackage(_))),
+                })
             }
             Some(Base::Agent(agent)) => {
                 let requested = self.agent_kit(*agent).await?;
@@ -697,16 +764,26 @@ impl KitForge {
     /// from its image.
     async fn resolve_base(&self) -> Result<ResolvedBase> {
         match self.checked_base().await? {
-            CheckedBase::Package(package) => Ok(ResolvedBase {
-                request: package.request(NAME_PLACEHOLDER)?,
-                reference: package.kit_refs().into_iter().next().unwrap_or_default(),
-                artifact: package
-                    .kit_artifacts()
-                    .into_iter()
-                    .next()
-                    .unwrap_or_default(),
-                image: None,
-            }),
+            CheckedBase::Package { package, whole } => {
+                // Every kit of the package, or its first alone, the base kit.
+                let mut references = package.kit_refs();
+                let mut artifacts = package.kit_artifacts();
+                if !whole {
+                    references.truncate(1);
+                    artifacts.truncate(1);
+                }
+                Ok(ResolvedBase {
+                    request: package.request(NAME_PLACEHOLDER)?,
+                    references,
+                    artifacts,
+                    images: if whole {
+                        package.images().to_vec()
+                    } else {
+                        Vec::new()
+                    },
+                    image: None,
+                })
+            }
             CheckedBase::Published {
                 requested,
                 reference,
@@ -721,8 +798,9 @@ impl KitForge {
                 }
                 Ok(ResolvedBase {
                     request,
-                    reference: kit.reference,
-                    artifact: kit.artifact.into_json(),
+                    references: vec![kit.reference],
+                    artifacts: vec![kit.artifact.into_json()],
+                    images: Vec::new(),
                     image: Some(requested),
                 })
             }
@@ -855,6 +933,9 @@ fn composition_key(
         Some(Base::Cli(kit)) => json!({ "cli": kit }),
         Some(Base::Package(package)) => {
             json!({ "package": package.kit_refs().first(), "artifact": package.kit_artifacts().first() })
+        }
+        Some(Base::WholePackage(package)) => {
+            json!({ "whole_package": package.kit_refs(), "artifacts": package.kit_artifacts() })
         }
     };
     let mixins: Vec<Value> = mixins
