@@ -52,7 +52,7 @@ use crate::network::Network;
 ///
 /// | Field | Form | Becomes |
 /// |---|---|---|
-/// | `agent`, `base` or `package` | an agent (`"claude"`), a published kit reference, or the directory of a compiled package | `KitForge::agent`, `KitForge::with_base`, or the package itself (`KitForge::with_base_package` with mixins) |
+/// | `agent`, `base` or `package` | an agent (`"claude"`), a published kit reference, or the directory of a compiled package | `KitForge::agent`, `KitForge::with_base`, or the package itself (`KitForge::with_package` with mixins) |
 /// | `args` | name → value | `KitForge::with_arg` |
 /// | `mixins` | `{"dir"}` or `{"reference", "descriptor"}` | `Mixin::read` or `Mixin::new` |
 /// | `workspace` | `{"mount": dir}` or `{"clone": repository}` | `with_workspace` or `with_cloned_workspace` |
@@ -193,9 +193,10 @@ impl SandboxSpec {
     /// A sandbox of the kit package of the directory `dir`, compiled by the
     /// `sbx` CLI (`KitCompiler`) or forged and saved before. Without mixins,
     /// network rules or MCP servers in the spec, the package is launched as
-    /// it is; with them, they are composed on its base kit, which then has to
-    /// be the only kit of the package. It keeps the arguments it was compiled
-    /// with, and its agent is the one its base kit declares. The package is
+    /// it is; with them, they are composed after its kits, the mixins it was
+    /// compiled with and their images kept (`KitForge::with_package`). It
+    /// keeps the arguments it was compiled with, and its agent is the one its
+    /// base kit declares. The package is
     /// read when the spec is checked or launched, and must suit the daemon
     /// (`KitPackage::suits`).
     #[must_use]

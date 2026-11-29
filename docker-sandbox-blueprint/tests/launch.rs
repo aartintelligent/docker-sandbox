@@ -480,18 +480,27 @@ async fn a_compiled_package_is_launched_as_it_is_or_under_the_mixins_of_the_spec
     assert!(sent(&daemon, "GET", "/docker/images/export").is_empty());
     lease.shutdown().await.unwrap();
 
-    // A package with mixins of its own takes none of the spec.
-    let error = SandboxSpec::package(dir.path().join("compiled"))
+    // A package with mixins of its own keeps them, under those of the spec,
+    // and the images of its mixins are loaded with the forged ones.
+    let loads = sent(&daemon, "POST", "/docker/images/load").len();
+    let lease = SandboxSpec::package(dir.path().join("compiled"))
         .with_network_deny(["*.pastebin.com"])
-        .check(&client)
+        .launch(&client, "job-42", &Keys::new())
         .await
-        .unwrap_err();
-    assert!(
-        error
-            .to_string()
-            .contains("composes mixins of its own (/kits/compiled)"),
-        "{error}"
+        .unwrap();
+    assert_eq!(
+        lease.report().kits,
+        [
+            "docker.io/sbx/shell@sha256:f3",
+            "/kits/compiled",
+            "/kits/docker-sandbox-network"
+        ]
     );
+    assert_eq!(
+        sent(&daemon, "POST", "/docker/images/load").len(),
+        loads + 2
+    );
+    lease.shutdown().await.unwrap();
     // A package whose agent has no MCP adapter takes no MCP server.
     base_package(&dir.path().join("shell"), "shell");
     let error = SandboxSpec::package(dir.path().join("shell"))
@@ -516,7 +525,7 @@ async fn a_compiled_package_is_launched_as_it_is_or_under_the_mixins_of_the_spec
             .contains("package: the package was made for another daemon (v0.54.1)"),
         "{error}"
     );
-    assert_eq!(sent(&daemon, "POST", "/sandbox").len(), 2);
+    assert_eq!(sent(&daemon, "POST", "/sandbox").len(), 3);
 }
 
 /// The requests for `method path` of `daemon`, awaited until there are
