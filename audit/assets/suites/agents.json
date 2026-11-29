@@ -1,6 +1,6 @@
 {
   "name": "agents",
-  "description": "What `sbx create` and `sbx run` send for an agent beyond its kit: workspaces (several, read-only, mounted elsewhere, a single read-only file), clone mode and the git remote of the host, agent arguments, the environment and working directory of a session, skills, environment, ports and deny rules at creation, and a governance profile. Shell kit only.",
+  "description": "What `sbx create` and `sbx run` send for an agent beyond its kit: workspaces (several, read-only, mounted elsewhere, a single read-only file, further ones without a primary one, a read-only primary one), clone mode and the git remote of the host, agent arguments, the environment and working directory of a session, skills, environment, ports and deny rules at creation, and a governance profile. Shell kit only.",
   "scenarios": [
     {
       "name": "create-w-workspaces",
@@ -175,6 +175,37 @@
       "expect_error": true,
       "args": ["create", "--name", "audit-p", "--profile", "zz-audit-none", "shell"],
       "note": "a governance profile that does not exist: documents the field and the error"
+    },
+    {
+      "name": "kit-forge-m",
+      "category": "workspaces-raw",
+      "mutates": true,
+      "program": "{audit}",
+      "args": ["kit-forge", "{kits}/audit-mixin-json-g", "--base-image", "docker.io/sbx/shell:latest", "--out", "{work}/kit-forged-m"],
+      "note": "a shell package forged through the socket, for the creation request written by hand below"
+    },
+    {
+      "name": "create-m-mounts-only",
+      "category": "workspaces-raw",
+      "mutates": true,
+      "expect_error": true,
+      "request": {"method": "POST", "path": "/sandbox", "body_file": "{work}/kit-forged-m/create-body.json", "replace": {"\"name\": \"{{name}}\"": "\"name\": \"audit-m\", \"additional_workspaces\": [{\"dir\": \"{fixtures}/docs\", \"read_only\": true}]"}},
+      "note": "a further read-only mount and no primary workspace, which the CLI never sends: refused with 400 invalid_input before anything is pulled"
+    },
+    {
+      "name": "inspect-m-absent",
+      "category": "workspaces-raw",
+      "expect_error": true,
+      "request": {"method": "GET", "path": "/sandbox/audit-m"},
+      "note": "the refused creation left no sandbox"
+    },
+    {
+      "name": "create-wro-readonly",
+      "category": "workspaces",
+      "mutates": true,
+      "expect_error": true,
+      "args": ["create", "--name", "audit-wro", "shell", "{fixtures}/docs:ro"],
+      "note": "a read-only primary workspace: the CLI refuses it before sending anything, the primary workspace being read-write"
     }
   ]
 }
