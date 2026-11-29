@@ -55,20 +55,31 @@
 //! it, the agent relies on the credential the daemon holds for its kit, a
 //! subscription for instance.
 
+use std::time::Duration;
+
 use anyhow::{Context, Result, anyhow, ensure};
-// One import for the whole example: the prelude holds the types of this
-// crate and those of the two other crates a spec is written with. The
-// `Result` of `anyhow`, imported by name, wins over the one of the glob.
+// The types the lease hands over, for the work done in the sandbox.
+use docker_sandbox::exec::ExecOutput;
+use docker_sandbox::sandbox::Sandbox;
+// One import for the spec: the prelude holds the types of this crate and
+// those of the two other crates a spec is written with. The `Result` of
+// `anyhow`, imported by name, wins over the one of the glob.
 use docker_sandbox_blueprint::prelude::*;
-use example_common::automation::{self, AGENT_DEADLINE};
 use example_common::mcp::{HttpServer, dummy_token};
-use example_common::{connect, sandbox};
+use example_common::task::{self, AgentOutput};
+use tokio::io::AsyncWriteExt;
 
 /// The name the agent knows the tools of this program under.
 const TOOLS: &str = "example-tools";
 
 /// A host the sandbox may not reach, whatever else allows it.
 const DENIED: &str = "*.pastebin.com";
+
+/// How long the agent may work on the task.
+const DEADLINE: Duration = Duration::from_secs(15 * 60);
+
+/// How long the exit code of the agent is awaited once its output has ended.
+const EXIT_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The task given to the agent: fix the project, then use a tool of this
 /// program, so that the example shows the agent reaching it.
@@ -79,7 +90,10 @@ const PROMPT: &str = "The test suite of this project fails: run `sh test.sh` to 
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let client = connect().await?;
+    // The client of the daemon of the current user, through its socket.
+    let client = Client::connect()
+        .await
+        .context("cannot reach sandboxd: is Docker Sandboxes (sbx) installed and running?")?;
 
     // Step 1: the tools of the program, served on the host. They refuse
     // every request until they know the token of the sandbox, drawn at
@@ -87,9 +101,10 @@ async fn main() -> Result<()> {
     let tools = HttpServer::start(&dummy_token()).await?;
     eprintln!("step 1: the MCP tools listen on {}", tools.url());
 
-    // Step 2: the project the agent works on, on the host.
-    let name = sandbox::unique_name("blueprint");
-    let (project, original) = automation::write_project(&name)?;
+    // Step 2: the project the agent works on, on the host. The name of the
+    // sandbox is unique to this run, so that two runs never meet.
+    let name = format!("example-blueprint-{}", std::process::id());
+    let (project, original) = task::write_project(&name)?;
     eprintln!("step 2: the project is written to {project}");
 
     // Step 3: the sandbox, described.
@@ -161,7 +176,7 @@ async fn work(lease: &Lease, tools: &HttpServer, project: &str, original: &str) 
     tools.rotate_token(token.expose_secret());
 
     // The tests fail before the agent: that is the task.
-    let before = automation::tests(lease.sandbox(), project).await?;
+    let before = tests(lease.sandbox(), project).await?;
     eprintln!("tests before the agent: exit code {}", before.exit_code);
 
     run_agent(lease, project).await?;
@@ -180,14 +195,30 @@ async fn run_agent(lease: &Lease, project: &str) -> Result<()> {
         .context("the agent runs no prompt without a terminal")?;
     eprintln!("step 4: the agent works on the task");
     let spec = AttachSpec::new(headless.command).with_working_dir(project);
-    let code = tokio::time::timeout(
-        AGENT_DEADLINE,
-        automation::run_agent(lease.sandbox(), &spec, headless.output),
-    )
-    .await
-    .context("the agent did not finish within its deadline")??;
+    let printed = AgentOutput::new(headless.output);
+    let code = tokio::time::timeout(DEADLINE, attach(lease.sandbox(), &spec, printed))
+        .await
+        .context("the agent did not finish within its deadline")??;
     eprintln!("the agent exited with code {code}");
     Ok(())
+}
+
+/// Runs `spec` in `sandbox` without a terminal, prints its output as it
+/// comes, and returns its exit code.
+async fn attach(sandbox: &Sandbox, spec: &AttachSpec, mut printed: AgentOutput) -> Result<i32> {
+    // An attached execution streams its output while it runs, where `exec`
+    // would return it at the end. Its three parts are used apart: the input,
+    // the output, and the control that waits for the exit code.
+    let (mut input, mut output, control) = sandbox.attach(spec).await?.split();
+    // Nothing is typed: closing the input keeps the agent from waiting for
+    // it.
+    input.shutdown().await?;
+    while let Some(chunk) = output.next().await {
+        let chunk = chunk?;
+        printed.print(chunk.stream, &chunk.data)?;
+    }
+    printed.finish()?;
+    Ok(control.wait(EXIT_TIMEOUT).await?)
 }
 
 /// Step 5: the work of the agent, checked by the program itself.
@@ -196,7 +227,7 @@ async fn check(lease: &Lease, tools: &HttpServer, project: &str, original: &str)
     let sandbox = lease.sandbox();
 
     // The tests of the project decide, not what the agent says.
-    let after = automation::tests(sandbox, project).await?;
+    let after = tests(sandbox, project).await?;
     print!("{}", after.stdout);
 
     // What the agent changed, against the copy it could not touch.
@@ -205,8 +236,25 @@ async fn check(lease: &Lease, tools: &HttpServer, project: &str, original: &str)
         .await?;
     println!("changes made by the agent:\n{}", diff.stdout);
 
-    // Where the sandbox went, as its proxy saw it.
-    automation::report_network(sandbox).await?;
+    // Where the sandbox went, as the proxy of the daemon logged it.
+    let log = sandbox
+        .client()
+        .policy()
+        .log()
+        .await?
+        .for_sandbox(sandbox.name());
+    for host in &log.allowed_hosts {
+        eprintln!(
+            "network: reached {} ({} times)",
+            host.host, host.count_since
+        );
+    }
+    for host in &log.blocked_hosts {
+        eprintln!(
+            "network: refused {} ({} times)",
+            host.host, host.count_since
+        );
+    }
 
     // The tools of the host saw the agent, with the token of this sandbox.
     println!(
@@ -232,4 +280,12 @@ async fn check(lease: &Lease, tools: &HttpServer, project: &str, original: &str)
     );
     println!("the task is done: the tests pass, and the agent used the tools of the host");
     Ok(())
+}
+
+/// Runs the test suite of the project in `sandbox`. A failing suite is an
+/// output, with its exit code, not an error.
+async fn tests(sandbox: &Sandbox, project: &str) -> Result<ExecOutput> {
+    Ok(sandbox
+        .exec(&ExecSpec::new(["sh", "test.sh"]).with_working_dir(project))
+        .await?)
 }

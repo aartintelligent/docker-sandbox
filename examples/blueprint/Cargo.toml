@@ -19,6 +19,7 @@ workspace = true
 
 [dependencies]
 anyhow                   = { workspace = true }
+docker-sandbox           = { workspace = true }
 docker-sandbox-blueprint = { workspace = true }
 example-common           = { workspace = true }
 serde_json               = { workspace = true }

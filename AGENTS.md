@@ -92,17 +92,20 @@ and the examples in a workspace of their own:
   `example-<directory>` per example: `base`, `daemon`, `images`, `shell-*`, `mcp-*`,
   `agent-<agent>`, `agent-<agent>-mcp` and `agent-<agent>-automation` for every agent `sbx` knows,
   `agent-kit-args`, `agent-kit-forge` and `shell-forge`, and `blueprint`, an agentic task launched
-  from a `SandboxSpec`. The agent examples, `agent-kit-forge`, `shell-forge` and `blueprint` forge
-  their packages without the CLI; the others compile theirs once with it. Together they call the
-  public functions of the published crates. Programs run
+  from a `SandboxSpec`. The examples forge their packages without the CLI, except `shell-kits`
+  and `agent-kit-args`, which compile theirs once with it, that being their subject. Together
+  they call the public functions of the published crates. Programs run
   inside a sandbox are static musl binaries of the workspace, built and installed by
   `common/src/program.rs`: `mcp-client` (the gateway checked from inside by the `mcp-*` examples)
   and `sandbox-tools` (the web server and HTTP client of `shell-ports` and `shell-secrets`).
   `shell-clone` and `shell-ssh` run their own binary again, as the `uploadpack` of `git fetch` and
-  the `ProxyCommand` of `ssh`, to relay those through the socket. `common/` holds the shared
-  plumbing (kit cache, mixin and argument compositions included, throw-away sandboxes, programs
-  built for a sandbox, terminal relay, credentials, the `rmcp` servers — standard input and
-  output, streamable HTTP — and the in-sandbox client, the unattended flow and its `task/`).
+  the `ProxyCommand` of `ssh`, to relay those through the socket. Each example is a tutorial: its
+  header lists its steps, and its code writes every call to the crates itself, from the connection
+  to the deletion of its sandbox, at the cost of repeating the other examples. `common/` holds only
+  what is not the library: the `rmcp` servers (standard input and output, streamable HTTP), their
+  registration with `sbx mcp add` and the in-sandbox client, programs built for a sandbox, the
+  terminal relay and the environment of the host, and the `calc` task with the printing of an
+  agent's output.
   Examples create real sandboxes: they are linted in CI, run locally with `just example <name>`.
   The MCP examples store dummy `mcp:<server>:…` secrets and remove them, `:endpoint` binding
   included; `shell-secrets` pushes dummy secrets through the socket only, and they go with its

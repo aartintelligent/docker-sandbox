@@ -1,4 +1,4 @@
-//! What `sbx run` passes from the host to an agent session.
+//! The environment `sbx run` gives an agent session from the host.
 //!
 //! `sandboxd` starts the agent with the environment of the session request
 //! only, and the CLI fills it from the host (`run --name` in the `sessions`
@@ -6,12 +6,13 @@
 //! interface with the right capabilities and colors; the time zone, which is
 //! UTC otherwise; and the desktop session of the host as `SBX_HOST_*`
 //! variables, through which the sandbox reaches it (opening a URL in the host
-//! browser). The SSH agent of the host is forwarded as well, unless the
-//! `ssh.agentForwardingEnabled` setting turns it off.
+//! browser). Reading them is no business of the library: the examples pass
+//! [`session_env`] to `AgentSessionSpec::with_envs`.
+//!
+//! [`RunArgs`] reads what follows the name of an agent example on its
+//! command line, as `sbx run AGENT [PATH] [-- AGENT_ARGS...]` reads it.
 
-use docker_sandbox::Client;
-use docker_sandbox::exec::{AgentSessionSpec, TerminalSize};
-use serde_json::Value;
+use anyhow::{Context, Result, bail};
 
 /// Variables of the terminal, passed as they are.
 const TERMINAL: &[&str] = &["TERM", "COLORTERM"];
@@ -28,14 +29,46 @@ const DESKTOP: &[&str] = &[
 /// Zone file of the host, read when `TZ` is not set.
 const LOCALTIME: &str = "/etc/localtime";
 
-/// The agent session `sbx run` would open from this terminal, of `size`.
-pub async fn agent_session(client: &Client, size: TerminalSize) -> AgentSessionSpec {
-    let spec = AgentSessionSpec::default()
-        .with_tty(size)
-        .with_envs(session_env());
-    match ssh_agent_socket(client).await {
-        Some(socket) => spec.with_ssh_agent_socket(socket),
-        None => spec,
+/// What follows the name of an agent example on its command line, as for
+/// `sbx run AGENT [PATH] [-- AGENT_ARGS...]`.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct RunArgs {
+    /// Host directory the agent works on, as a real path, mounted read-write
+    /// at that path. Without one, the agent works in the filesystem of the
+    /// sandbox.
+    pub workspace: Option<String>,
+    /// Arguments of the agent: options added to its default command, or a
+    /// prompt in its place.
+    pub agent_args: Vec<String>,
+}
+
+impl RunArgs {
+    /// Reads the command line of the program.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the workspace does not exist, or when more than one path
+    /// comes before `--`.
+    pub fn from_command_line() -> Result<Self> {
+        Self::parse(std::env::args().skip(1))
+    }
+
+    /// Reads `[PATH] [-- AGENT_ARGS...]` from `words`.
+    fn parse(words: impl IntoIterator<Item = String>) -> Result<Self> {
+        let mut words = words.into_iter();
+        let mut run = Self::default();
+        while let Some(word) = words.next() {
+            if word == "--" {
+                run.agent_args = words.collect();
+                break;
+            }
+            if run.workspace.is_some() {
+                bail!("one workspace at most, then `--` and the arguments of the agent");
+            }
+            let dir = std::fs::canonicalize(&word).with_context(|| format!("workspace {word}"))?;
+            run.workspace = Some(dir.display().to_string());
+        }
+        Ok(run)
     }
 }
 
@@ -56,24 +89,6 @@ pub fn session_env() -> Vec<(String, String)> {
             .filter_map(|name| var(name).map(|value| (format!("SBX_HOST_{name}"), value))),
     );
     env
-}
-
-/// The SSH agent socket `sbx` forwards: none when the
-/// `ssh.agentForwardingEnabled` setting is off, else the `ssh.agentSocketPath`
-/// setting, else `$SSH_AUTH_SOCK`.
-pub async fn ssh_agent_socket(client: &Client) -> Option<String> {
-    let daemon = client.daemon();
-    if let Ok(enabled) = daemon.setting("ssh.agentForwardingEnabled").await
-        && enabled.value == Value::Bool(false)
-    {
-        return None;
-    }
-    if let Ok(path) = daemon.setting("ssh.agentSocketPath").await
-        && let Some(path) = path.value.as_str().filter(|p| !p.is_empty())
-    {
-        return Some(path.to_owned());
-    }
-    var("SSH_AUTH_SOCK")
 }
 
 /// The time zone of the host as a POSIX `TZ` rule: `$TZ`, else the rule that
@@ -106,6 +121,29 @@ fn var(name: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `words` as owned strings.
+    fn words(words: &[&str]) -> Vec<String> {
+        words.iter().map(|w| (*w).to_owned()).collect()
+    }
+
+    #[test]
+    fn a_workspace_and_agent_arguments_are_read_as_sbx_run_reads_them() {
+        let dir = std::env::temp_dir();
+        let path = dir.display().to_string();
+        let canonical = std::fs::canonicalize(&dir).unwrap().display().to_string();
+
+        assert_eq!(RunArgs::parse(words(&[])).unwrap(), RunArgs::default());
+        let run = RunArgs::parse(words(&[&path, "--", "-p", "fix the build"])).unwrap();
+        assert_eq!(run.workspace.as_deref(), Some(canonical.as_str()));
+        assert_eq!(run.agent_args, ["-p", "fix the build"]);
+        let run = RunArgs::parse(words(&["--", "--continue"])).unwrap();
+        assert_eq!(run.workspace, None);
+        assert_eq!(run.agent_args, ["--continue"]);
+
+        assert!(RunArgs::parse(words(&["/zz-docker-sandbox-examples-none"])).is_err());
+        assert!(RunArgs::parse(words(&[&path, &path])).is_err());
+    }
 
     #[test]
     fn the_zone_rule_is_the_last_line_of_a_version_2_file() {
