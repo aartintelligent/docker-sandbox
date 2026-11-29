@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use docker_sandbox::kit::KitPackage;
 use docker_sandbox::policy::HostPattern;
 use docker_sandbox::sandbox::{ProxiedKey, Secret};
+use docker_sandbox_kit::Agent;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Result, invalid};
@@ -295,13 +296,10 @@ impl SandboxSpec {
     }
 
     /// Gives the sandbox every API key its agent takes, as its profile says
-    /// (`Agent::keys`): an optional key of its service for each variable the
-    /// agent reads it from, so that whichever the program has goes to the
-    /// proxy and the others are left out. [`Keys::from_env`] then reads their
-    /// values. Nothing for a published base kit or a package, whose agent is
-    /// known once its kit is forged, nor for the variables the agent reads in
-    /// clear (`Agent::forwarded_env`), which the program sets with
-    /// [`SandboxSpec::with_env`] if it wants them visible in the sandbox.
+    /// (`Agent::keys`), as [`SandboxSpec::with_keys_of`] does for the agent the
+    /// spec names. Nothing for a published base kit or a package, whose agent
+    /// is known once its kit is forged: a program that knows it gives it to
+    /// `with_keys_of`.
     ///
     /// ```
     /// use docker_sandbox_blueprint::prelude::*;
@@ -312,10 +310,35 @@ impl SandboxSpec {
     /// # Ok::<(), serde_json::Error>(())
     /// ```
     #[must_use]
-    pub fn with_agent_keys(mut self) -> Self {
-        let Some(agent) = self.agent else {
-            return self;
-        };
+    pub fn with_agent_keys(self) -> Self {
+        match self.agent {
+            Some(agent) => self.with_keys_of(agent),
+            None => self,
+        }
+    }
+
+    /// Gives the sandbox every API key `agent` takes, as its profile says
+    /// (`Agent::keys`), whatever the base kit of the spec: a published kit or
+    /// a package the program knows to be of that agent. Each is an optional
+    /// key of its service for each variable the agent reads it from, so that
+    /// whichever the program has goes to the proxy and the others are left
+    /// out; a variable the spec already gives a key keeps it.
+    /// [`Keys::from_env`] then reads their values. The variables the agent
+    /// reads in clear (`Agent::forwarded_env`) stay out: the program sets
+    /// them with [`SandboxSpec::with_env`] if it wants them visible in the
+    /// sandbox.
+    ///
+    /// ```
+    /// use docker_sandbox_blueprint::prelude::*;
+    ///
+    /// // A package compiled by the CLI for Claude Code.
+    /// let spec = SandboxSpec::package("/var/lib/kits/claude-acme").with_keys_of(Agent::Claude);
+    /// let json = serde_json::to_value(&spec)?;
+    /// assert_eq!(json["keys"][0], serde_json::json!({ "env": "ANTHROPIC_API_KEY", "service": "anthropic", "optional": true }));
+    /// # Ok::<(), serde_json::Error>(())
+    /// ```
+    #[must_use]
+    pub fn with_keys_of(mut self, agent: Agent) -> Self {
         for key in agent.keys() {
             for env in key.env {
                 if !self.keys.iter().any(|known| known.env() == *env) {
@@ -477,7 +500,6 @@ impl<K: Into<String>, V: Into<Secret>> FromIterator<(K, V)> for Keys {
 
 #[cfg(test)]
 mod tests {
-    use docker_sandbox_kit::Agent;
     use serde_json::json;
 
     use super::*;
@@ -589,6 +611,10 @@ mod tests {
                 .keys
                 .is_empty()
         );
+        // The keys of an agent the program knows, whatever the base kit.
+        let published =
+            SandboxSpec::base("docker.io/sbx/claude:latest").with_keys_of(Agent::Claude);
+        assert_eq!(published.keys, claude.keys);
     }
 
     #[test]
