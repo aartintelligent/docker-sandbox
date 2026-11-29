@@ -23,7 +23,7 @@ use anyhow::{Context, Result, bail};
 use docker_sandbox::Client;
 use docker_sandbox::image::ImageSummary;
 use docker_sandbox::kit::KitPackage;
-use docker_sandbox_kit::{CompileJob, KitCompiler};
+use docker_sandbox_kit::{CompileJob, CompileMixin, KitCompiler};
 
 /// Options of the `kit-compile` command.
 pub(crate) struct KitcOpts<'a> {
@@ -64,7 +64,7 @@ pub(crate) async fn run(opts: &KitcOpts<'_>) -> Result<()> {
         .map(|kit| {
             kit.canonicalize()
                 .with_context(|| format!("kit directory not found: {}", kit.display()))
-                .map(|p| p.display().to_string())
+                .map(|p| CompileMixin::Reference(p.display().to_string()))
         })
         .collect::<Result<Vec<_>>>()?;
     let job = CompileJob {

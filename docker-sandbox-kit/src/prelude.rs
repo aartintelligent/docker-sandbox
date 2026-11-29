@@ -20,7 +20,7 @@
 pub use crate::{Agent, AgentKey, Headless, HeadlessOutput, KitRef};
 #[cfg(feature = "compiler")]
 #[cfg_attr(docsrs, doc(cfg(feature = "compiler")))]
-pub use crate::{CompileJob, KitCompiler};
+pub use crate::{CompileJob, CompileMixin, KitCompiler};
 #[cfg(feature = "forge")]
 #[cfg_attr(docsrs, doc(cfg(feature = "forge")))]
 pub use crate::{KitCache, KitDescriptor, KitForge, LifecycleStep, McpServer, Mixin};

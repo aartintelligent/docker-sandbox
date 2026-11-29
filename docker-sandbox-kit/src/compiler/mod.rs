@@ -42,20 +42,33 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(600);
 /// Lines of the CLI's standard error kept in a compilation error.
 const STDERR_TAIL: usize = 5;
 
+/// A mixin of a [`CompileJob`].
+///
+/// The mixins of a job are one list, composed in the order they were given:
+/// the install commands of the kits run in that order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum CompileMixin {
+    /// A mixin as `sbx create --kit` takes it: a reference, a directory, a
+    /// ZIP file or a Git repository.
+    Reference(String),
+    /// A mixin described in code (feature `forge`): the compiler writes it
+    /// into a directory of its work directory named after the mixin, gives
+    /// that directory to the CLI, and removes it once the package is written.
+    #[cfg(feature = "forge")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "forge")))]
+    Spec(Box<crate::Mixin>),
+}
+
 /// A composition to compile.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompileJob {
     /// Base kit, as accepted by `sbx create`: a built-in agent name, an OCI
     /// reference or a directory.
     pub base: String,
-    /// Mixins, as accepted by `sbx create --kit`.
-    pub mixins: Vec<String>,
-    /// Mixins described in code (feature `forge`), composed after
-    /// [`CompileJob::mixins`]: each is written into a directory of the work
-    /// directory of the compiler, given to the CLI, and removed with it.
-    #[cfg(feature = "forge")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "forge")))]
-    pub mixin_specs: Vec<crate::Mixin>,
+    /// Mixins, in the order the CLI composes them: given as `sbx create
+    /// --kit` takes them, or described in code.
+    pub mixins: Vec<CompileMixin>,
     /// Kit arguments (`name=value` for all kits, `kit.name=value` for one).
     pub args: BTreeMap<String, String>,
     /// Directory to write the package to. Replaced when it exists.
@@ -66,52 +79,57 @@ impl CompileJob {
     /// Compiles `base` alone into `output`.
     ///
     /// ```
-    /// use docker_sandbox_kit::CompileJob;
+    /// use docker_sandbox_kit::{CompileJob, CompileMixin};
     ///
     /// let job = CompileJob::new("shell", "/var/lib/kits/shell-session")
     ///     .with_mixin("docker.io/sbx/session:latest")
     ///     .with_arg("region", "eu");
-    /// assert_eq!(job.mixins, ["docker.io/sbx/session:latest"]);
+    /// assert_eq!(
+    ///     job.mixins,
+    ///     [CompileMixin::Reference("docker.io/sbx/session:latest".to_owned())]
+    /// );
     /// ```
     pub fn new(base: impl Into<String>, output: impl Into<PathBuf>) -> Self {
         Self {
             base: base.into(),
             mixins: Vec::new(),
-            #[cfg(feature = "forge")]
-            mixin_specs: Vec::new(),
             args: BTreeMap::new(),
             output: output.into(),
         }
     }
 
-    /// Appends a mixin, as accepted by `sbx create --kit`.
+    /// Appends a mixin, as accepted by `sbx create --kit`, composed after the
+    /// mixins given before it.
     #[must_use]
     pub fn with_mixin(mut self, mixin: impl Into<String>) -> Self {
-        self.mixins.push(mixin.into());
+        self.mixins.push(CompileMixin::Reference(mixin.into()));
         self
     }
 
-    /// Appends a mixin described in code (feature `forge`), composed after
-    /// the mixins given by reference. The compiler writes it into a directory
-    /// of its work directory named after the mixin, gives that directory to
-    /// the CLI, and removes it once the package is written: no directory of
-    /// the program is needed.
+    /// Appends a mixin described in code (feature `forge`), composed after the
+    /// mixins given before it, whichever way they were given. The compiler
+    /// writes it into a directory of its work directory named after the
+    /// mixin, gives that directory to the CLI, and removes it once the
+    /// package is written: no directory of the program is needed.
     ///
     /// ```
-    /// use docker_sandbox_kit::{CompileJob, KitDescriptor, LifecycleStep, Mixin};
+    /// use docker_sandbox_kit::{CompileJob, CompileMixin, KitDescriptor, LifecycleStep, Mixin};
     ///
     /// let tools = KitDescriptor::mixin("Acme tools")
     ///     .with_install(LifecycleStep::new("pip install acme-cli").as_user("agent"));
     /// let job = CompileJob::new("git+https://github.com/acme/kit.git", "/var/lib/kits/acme")
-    ///     .with_mixin_spec(Mixin::new("/kits/acme-tools", tools)?);
-    /// assert_eq!(job.mixin_specs[0].name(), "acme-tools");
+    ///     .with_mixin_spec(Mixin::new("/kits/acme-tools", tools)?)
+    ///     .with_mixin("docker.io/acme/session:1");
+    /// // In the order given: the described mixin first, then the reference.
+    /// assert!(matches!(&job.mixins[0], CompileMixin::Spec(mixin) if mixin.name() == "acme-tools"));
+    /// assert!(matches!(&job.mixins[1], CompileMixin::Reference(_)));
     /// # Ok::<(), docker_sandbox_kit::Error>(())
     /// ```
     #[cfg(feature = "forge")]
     #[cfg_attr(docsrs, doc(cfg(feature = "forge")))]
     #[must_use]
     pub fn with_mixin_spec(mut self, mixin: crate::Mixin) -> Self {
-        self.mixin_specs.push(mixin);
+        self.mixins.push(CompileMixin::Spec(Box::new(mixin)));
         self
     }
 
@@ -234,8 +252,12 @@ impl KitCompiler {
         package.save(&job.output).map_err(Error::from)
     }
 
-    /// Runs `sbx create` for `job` and the mixins written into `written`, on
-    /// the throw-away `sandbox`, pointed at the `proxy` socket.
+    /// Runs `sbx create` for `job`, its mixins described in code written into
+    /// `written`, on the throw-away `sandbox`, pointed at the `proxy` socket.
+    #[cfg_attr(
+        not(feature = "forge"),
+        expect(unused_variables, reason = "without the forge, no mixin is written")
+    )]
     async fn run_cli(
         &self,
         job: &CompileJob,
@@ -245,11 +267,22 @@ impl KitCompiler {
     ) -> Result<()> {
         let mut command = Command::new(&self.sbx);
         command.args(["--no-input", "create", "--name", sandbox, "--no-progress"]);
+        // The mixins in their order, each described one by the directory it
+        // was written to.
+        #[cfg(feature = "forge")]
+        let mut written = written.iter();
         for mixin in &job.mixins {
-            command.args(["--kit", mixin]);
-        }
-        for dir in written {
-            command.arg("--kit").arg(dir);
+            match mixin {
+                CompileMixin::Reference(reference) => {
+                    command.args(["--kit", reference]);
+                }
+                #[cfg(feature = "forge")]
+                CompileMixin::Spec(_) => {
+                    if let Some(dir) = written.next() {
+                        command.arg("--kit").arg(dir);
+                    }
+                }
+            }
         }
         for (key, value) in &job.args {
             command.arg("--kit-arg").arg(format!("{key}={value}"));
@@ -286,8 +319,12 @@ impl KitCompiler {
 /// directories.
 #[cfg(feature = "forge")]
 fn write_mixins(work_dir: &Path, job: &CompileJob, n: u64) -> Result<Vec<PathBuf>> {
-    job.mixin_specs
+    job.mixins
         .iter()
+        .filter_map(|mixin| match mixin {
+            CompileMixin::Spec(mixin) => Some(mixin),
+            CompileMixin::Reference(_) => None,
+        })
         .enumerate()
         .map(|(index, mixin)| {
             let dir = work_dir
@@ -333,10 +370,21 @@ fn build_package(
         images.push(PackageImage::in_memory(reference, load.body.clone()));
     }
 
+    // A mixin described in code is listed under its reference: the directory
+    // it was written to is gone.
+    let mixins: Vec<&str> = job
+        .mixins
+        .iter()
+        .map(|mixin| match mixin {
+            CompileMixin::Reference(reference) => reference.as_str(),
+            #[cfg(feature = "forge")]
+            CompileMixin::Spec(mixin) => mixin.reference(),
+        })
+        .collect();
     let metadata = json!({
         "compiled_with": compiled_with,
         "base": job.base,
-        "mixins": job.mixins,
+        "mixins": mixins,
         "kit_args": job.args,
         "images": entries,
     });
