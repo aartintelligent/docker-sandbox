@@ -81,7 +81,7 @@
 //! | Feature | Adds |
 //! |---|---|
 //! | `forge` (default) | [`KitForge`], [`KitDescriptor`], [`LifecycleStep`], [`Mixin`], [`McpServer`] and [`KitCache`]: forging kit packages without the CLI, base kit rebuilt from its image, mixins and MCP servers for the agent, packages kept by composition |
-//! | `compiler` | [`KitCompiler`] and [`CompileJob`]: compiling kit compositions with the `sbx` CLI |
+//! | `compiler` | [`KitCompiler`] and [`CompileJob`] (its [`CompileMixin`]s): compiling kit compositions with the `sbx` CLI |
 //! | `live` | Nothing to the library: runs the integration tests against the real daemon |
 //!
 //! [`KitPackage::open`]: docker_sandbox::kit::KitPackage::open
@@ -100,7 +100,7 @@ mod reference;
 pub use self::agent::{Agent, AgentKey, Headless, HeadlessOutput};
 #[cfg(feature = "compiler")]
 #[cfg_attr(docsrs, doc(cfg(feature = "compiler")))]
-pub use self::compiler::{CompileJob, KitCompiler};
+pub use self::compiler::{CompileJob, CompileMixin, KitCompiler};
 pub use self::error::{Error, Result};
 #[cfg(feature = "forge")]
 #[cfg_attr(docsrs, doc(cfg(feature = "forge")))]

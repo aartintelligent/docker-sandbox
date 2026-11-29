@@ -190,7 +190,7 @@ async fn compositions_compile_into_packages() {
 
 #[cfg(feature = "forge")]
 #[tokio::test]
-async fn mixins_described_in_code_are_written_for_the_cli_then_removed() {
+async fn mixins_described_in_code_are_written_for_the_cli_in_their_order_then_removed() {
     let _serial = SERIAL.lock().await;
     let dir = tempfile::tempdir().unwrap();
     let daemon = daemon(true);
@@ -201,24 +201,39 @@ async fn mixins_described_in_code_are_written_for_the_cli_then_removed() {
     let tools = KitDescriptor::mixin("Acme tools")
         .with_install(LifecycleStep::new("make tools").as_user("agent"));
     let job = CompileJob::new("shell", dir.path().join("package"))
-        .with_mixin("/kits/mixin")
-        .with_mixin_spec(Mixin::new("/kits/acme-tools", tools.clone()).unwrap());
+        .with_mixin("/kits/first")
+        .with_mixin_spec(Mixin::new("/kits/acme-tools", tools.clone()).unwrap())
+        .with_mixin("/kits/last");
 
     let package = compiler.compile(&job).await.unwrap();
     let request = package.request("job-42").unwrap();
     let args: Vec<String> = serde_json::from_value(request.extra["cli_args"].clone()).unwrap();
-    // After the mixins given by reference, the one written for the CLI, in a
-    // directory named after it.
+    // The mixins in the order given, the described one written for the CLI
+    // in a directory named after it.
     let kits: Vec<&String> = args
         .windows(2)
         .filter(|pair| pair[0] == "--kit")
         .map(|pair| &pair[1])
         .collect();
-    assert_eq!(kits[0], "/kits/mixin");
+    assert_eq!(kits.len(), 3);
+    assert_eq!(
+        (kits[0].as_str(), kits[2].as_str()),
+        ("/kits/first", "/kits/last")
+    );
     let written = Path::new(kits[1]);
     assert!(
         written.starts_with(&work) && written.ends_with("acme-tools"),
         "{written:?}"
+    );
+    // The package lists them in that order too, the described one under its
+    // reference.
+    let metadata: Value = serde_json::from_slice(
+        &std::fs::read(dir.path().join("package").join("kit.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        metadata["mixins"],
+        json!(["/kits/first", "/kits/acme-tools", "/kits/last"])
     );
     let specs: Vec<String> = serde_json::from_value(request.extra["kit_specs"].clone()).unwrap();
     assert_eq!(KitDescriptor::parse(&specs[0]).unwrap(), tools);

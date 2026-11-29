@@ -20,7 +20,7 @@ use tokio::sync::Mutex as AsyncMutex;
 
 use super::KitForge;
 #[cfg(feature = "compiler")]
-use crate::compiler::{CompileJob, KitCompiler};
+use crate::compiler::{CompileJob, CompileMixin, KitCompiler};
 use crate::error::Result;
 
 /// The packages of a cache, by composition, each behind a lock of its own so
@@ -223,25 +223,27 @@ impl KitCache {
 
 /// The key of the composition of `job`, kept apart from those of the forge:
 /// the first 16 hexadecimal digits of a SHA-256 digest of its base kit, its
-/// arguments and its mixins, with the text of the `spec.yaml` of a mixin
-/// given as a directory, and the descriptor of a mixin described in code.
+/// arguments and its mixins in their order, with the text of the `spec.yaml`
+/// of a mixin given as a directory, and the descriptor of a mixin described
+/// in code.
 #[cfg(feature = "compiler")]
 fn compiled_key(job: &CompileJob) -> String {
     let mixins: Vec<serde_json::Value> = job
         .mixins
         .iter()
-        .map(|mixin| {
-            let spec = std::fs::read_to_string(Path::new(mixin).join("spec.yaml")).ok();
-            serde_json::json!({ "reference": mixin, "spec": spec })
+        .map(|mixin| match mixin {
+            CompileMixin::Reference(reference) => {
+                let spec = std::fs::read_to_string(Path::new(reference).join("spec.yaml")).ok();
+                serde_json::json!({ "reference": reference, "spec": spec })
+            }
+            CompileMixin::Spec(mixin) => serde_json::json!({
+                "described": mixin.reference(),
+                "descriptor": mixin.descriptor().to_json()
+            }),
         })
         .collect();
-    let described: Vec<serde_json::Value> = job
-        .mixin_specs
-        .iter()
-        .map(|mixin| serde_json::json!({ "reference": mixin.reference(), "descriptor": mixin.descriptor().to_json() }))
-        .collect();
     let composition = serde_json::json!({
-        "compiled": { "base": job.base, "args": job.args, "mixins": mixins, "described": described }
+        "compiled": { "base": job.base, "args": job.args, "mixins": mixins }
     });
     let digest = super::oci::digest(composition.to_string().as_bytes());
     digest["sha256:".len().."sha256:".len() + 16].to_owned()
