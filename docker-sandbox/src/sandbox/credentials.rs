@@ -260,9 +260,18 @@ fn env_name_part(name: &str) -> String {
 }
 
 /// A secret injected by the sandbox proxy into requests to `targets`.
+///
+/// The proxy writes the value in place of the placeholder in the requests to
+/// the targets. Putting the placeholder where a program of the sandbox reads
+/// it is left to the caller: a variable set at creation, as
+/// [`ProxiedKey`](crate::sandbox::ProxiedKey) does, or a file.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CustomSecret {
-    /// Environment variable that holds the placeholder inside the sandbox.
+    /// Name of the variable the placeholder is meant for, recorded with the
+    /// secret. The daemon sets no variable of that name in the sandbox, in
+    /// the environment of an execution, of a login shell or of the profile
+    /// files, whether the secret is pushed through the socket or set by
+    /// `sbx secret set-custom --sandbox` (measured by the audit).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub env_name: Option<String>,
     /// Placeholder visible inside the sandbox.
@@ -293,7 +302,11 @@ impl CustomSecret {
         }
     }
 
-    /// Exposes the placeholder as the environment variable `name`.
+    /// Records `name` as the variable the placeholder is meant for. The daemon
+    /// sets no such variable in the sandbox: set it at creation
+    /// (`CreateRequest::with_env`), as
+    /// [`CreateRequest::with_proxied_key`](crate::sandbox::CreateRequest::with_proxied_key)
+    /// does for a [`ProxiedKey`](crate::sandbox::ProxiedKey).
     #[must_use]
     pub fn with_env_name(mut self, name: impl Into<String>) -> Self {
         self.env_name = Some(name.into());
