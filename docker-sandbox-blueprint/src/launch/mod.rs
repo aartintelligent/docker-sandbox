@@ -84,7 +84,8 @@ impl SandboxSpec {
         name: impl Into<String>,
         keys: &Keys,
     ) -> Result<Lease> {
-        self.launch_from(client, name.into(), keys, None).await
+        self.launch_from(client, name.into(), keys, None, None)
+            .await
     }
 
     /// Launches the sandbox `name` as [`SandboxSpec::launch`] does, its kit
@@ -117,21 +118,63 @@ impl SandboxSpec {
         keys: &Keys,
         cache: &KitCache,
     ) -> Result<Lease> {
-        self.launch_from(client, name.into(), keys, Some(cache))
+        self.launch_from(client, name.into(), keys, Some(cache), None)
+            .await
+    }
+
+    /// Launches the sandbox `name` as [`SandboxSpec::launch`] does, its base
+    /// kit the package `package`: one the program holds in memory, forged
+    /// once (`KitForge::build`, `KitCache::package`) or compiled by the CLI,
+    /// with nothing written to a directory of its own. The spec names no base
+    /// kit (`SandboxSpec::default()`), and the rules of
+    /// [`SandboxSpec::package`] apply: the package suits the daemon, takes no
+    /// `args`, and is launched as it is, or under the mixins of the spec,
+    /// its own kits kept. The JSON form of a spec has no such base kit: a
+    /// package in memory is a value of the program.
+    ///
+    /// ```no_run
+    /// # async fn run(client: docker_sandbox::Client) -> docker_sandbox_blueprint::Result<()> {
+    /// use docker_sandbox_blueprint::prelude::*;
+    /// use docker_sandbox_kit::KitForge;
+    ///
+    /// // The shell kit, forged once in memory, for every sandbox of the job.
+    /// let shell = KitForge::agent(client.clone(), Agent::Shell).build().await?;
+    /// let spec = SandboxSpec::default().with_workspace("/srv/project");
+    /// for job in ["job-1", "job-2"] {
+    ///     let lease = spec.launch_package(&client, job, &Keys::new(), &shell).await?;
+    ///     lease.shutdown().await?;
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// As [`SandboxSpec::launch`], and with [`Error::InvalidSpec`] when the
+    /// spec names a base kit of its own.
+    pub async fn launch_package(
+        &self,
+        client: &Client,
+        name: impl Into<String>,
+        keys: &Keys,
+        package: &KitPackage,
+    ) -> Result<Lease> {
+        self.launch_from(client, name.into(), keys, None, Some(package))
             .await
     }
 
     /// The launch of [`SandboxSpec::launch`], its kit taken from `cache`
-    /// when there is one.
+    /// when there is one, its base kit `given` when there is one.
     async fn launch_from(
         &self,
         client: &Client,
         name: String,
         keys: &Keys,
         cache: Option<&KitCache>,
+        given: Option<&KitPackage>,
     ) -> Result<Lease> {
         self.check_keys(keys)?;
-        let package = match (self.kit(client)?, cache) {
+        let package = match (self.kit_from(client, given)?, cache) {
             (Kit::Package(package), _) => package,
             (Kit::Forge(forge), Some(cache)) => cache.package(&forge).await?,
             (Kit::Forge(forge), None) => forge.build().await?,

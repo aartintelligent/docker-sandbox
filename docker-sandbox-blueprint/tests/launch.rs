@@ -17,6 +17,7 @@ mod images;
 
 use std::time::Duration;
 
+use docker_sandbox::kit::KitPackage;
 use docker_sandbox::sandbox::Workspace;
 use docker_sandbox_blueprint::{Error, KeySpec, Keys, LaunchStep, SandboxSpec};
 use docker_sandbox_kit::KitCache;
@@ -435,6 +436,62 @@ async fn a_cache_forges_the_kit_of_a_spec_once_for_all_its_sandboxes() {
         sent(&daemon, "GET", "/docker/images/export").len(),
         1,
         "forged once"
+    );
+    assert_eq!(sent(&daemon, "POST", "/sandbox").len(), 2);
+}
+
+#[tokio::test]
+async fn a_package_held_in_memory_is_the_base_kit_of_a_spec_that_names_none() {
+    let daemon = launching(shell_export()).start();
+    let client = connect(&daemon).await;
+    // A package the program holds, written to no directory.
+    let template = json!({
+        "name": "{{name}}", "agent": "shell",
+        "kits": ["docker.io/sbx/shell@sha256:f3"],
+        "kit_artifacts": [{ "manifest": { "name": "shell", "kind": "sandbox" } }]
+    });
+    let compiled = json!({ "compiled_with": { "sbx": "v0.54.0", "api_version": "0.52.0" } });
+    let package = KitPackage::in_memory(template, compiled, []).unwrap();
+    let launch = |spec: SandboxSpec| {
+        let (client, package) = (client.clone(), package.clone());
+        async move {
+            spec.launch_package(&client, "job-42", &Keys::new(), &package)
+                .await
+        }
+    };
+
+    // As it is, then under the mixins of the spec.
+    let lease = launch(SandboxSpec::default()).await.unwrap();
+    assert_eq!(lease.report().kits, ["docker.io/sbx/shell@sha256:f3"]);
+    lease.shutdown().await.unwrap();
+    let lease = launch(SandboxSpec::default().with_network_deny(["*.pastebin.com"]))
+        .await
+        .unwrap();
+    assert_eq!(
+        lease.report().kits,
+        [
+            "docker.io/sbx/shell@sha256:f3",
+            "/kits/docker-sandbox-network"
+        ]
+    );
+    lease.shutdown().await.unwrap();
+
+    // A spec that names a base kit of its own, or arguments, is refused
+    // before anything is created.
+    let named = launch(SandboxSpec::agent(Agent::Shell)).await.unwrap_err();
+    assert!(
+        named
+            .to_string()
+            .contains("the package given at launch is the base kit of the spec"),
+        "{named}"
+    );
+    let args = launch(SandboxSpec::default().with_arg("model", "m"))
+        .await
+        .unwrap_err();
+    assert!(
+        args.to_string()
+            .contains("a compiled package keeps the arguments it was compiled with"),
+        "{args}"
     );
     assert_eq!(sent(&daemon, "POST", "/sandbox").len(), 2);
 }
