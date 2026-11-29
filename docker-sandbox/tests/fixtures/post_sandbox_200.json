@@ -9,7 +9,7 @@
       {
         "agentContext": "This is a plain shell sandbox on DHI: bash, git, apt, a Docker\nengine (compose/buildx) that sbx starts for you, curl, gh, jq,\nmake, and Python 3 with pip and uv. This kit ships no network\npolicy of its own: outbound access, including the apt sources\n(deb.debian.org, dhi.io), is whatever the sandbox policy and\ncomposed kits allow. Install more with apt where that permits;\ncomposed kits list their own capabilities below.\n",
         "kitHubPublication": {
-          "digest": "sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80",
+          "digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
           "repository": "sbx/shell"
         },
         "kitUsage": {
@@ -35,7 +35,7 @@
           ],
           "schemaVersion": "3",
           "sourceURL": "https://github.com/docker-hardened-images/definitions",
-          "template": "docker.io/sbx/shell@sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80"
+          "template": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150"
         },
         "storageSource": "oci://docker.io/sbx/shell:latest",
         "v3": {
@@ -298,7 +298,7 @@
           "sourceUrl": "https://github.com/docker-hardened-images/definitions",
           "version": "1.1.0"
         },
-        "v3Digest": "sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80",
+        "v3Digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
         "v3Effective": {
           "author": "Docker, Inc. https://docker.com",
           "capabilities": [
@@ -557,7 +557,7 @@
           "exec \"$@\"",
           "bash"
         ],
-        "v3Reference": "docker.io/sbx/shell@sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80",
+        "v3Reference": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
         "v3Selection": {
           "capabilities": [
             {
@@ -655,7 +655,7 @@
       }
     ],
     "kits": [
-      "docker.io/sbx/shell@sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80"
+      "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150"
     ],
     "name": "audit-c",
     "pull_policy": "missing",
@@ -670,9 +670,9 @@
       {
         "result": {
           "agent": "shell",
-          "id": "aaeb7848-0a21-4d36-888e-2b45fd94bbce",
+          "id": "07c5434c-88f9-4356-9092-48eab801ce71",
           "mcp": {
-            "port": 46403,
+            "port": 44461,
             "state": "ready",
             "static": false,
             "url": "http://mcp-gateway.docker.internal/mcp"

@@ -1,13 +1,13 @@
 {
   "api_version": "0.52.0",
-  "audited_on": "2026-11-28",
+  "audited_on": "2026-11-29",
   "contract": {
-    "exchanges": 2038,
+    "exchanges": 2108,
     "observed": 63,
     "operations": 64,
     "unmatched": 0
   },
-  "events": 597,
+  "events": 609,
   "routes": 53,
   "sbx_version": "v0.54.1",
   "suites": [
@@ -29,7 +29,7 @@
     },
     {
       "name": "kits",
-      "scenarios": 198
+      "scenarios": 202
     },
     {
       "name": "errors",
@@ -37,12 +37,12 @@
     },
     {
       "name": "agents",
-      "scenarios": 28
+      "scenarios": 32
     },
     {
       "name": "network",
       "scenarios": 16
     }
   ],
-  "tool_version": "0.3.1"
+  "tool_version": "0.4.0"
 }

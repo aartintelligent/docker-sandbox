@@ -4,7 +4,7 @@
     "tag": "audit-snap:v1"
   },
   "response": {
-    "image_id": "sha256:a83508f59a653ef03d9eac1a6baf3c823a3b27e17d9cd21d51af44ba622dbaa0",
+    "image_id": "sha256:de52e8646c10111c5b016d362c14b7a9bb6b0e075af80911547ef1efcff79034",
     "tag": "docker.io/library/audit-snap:v1"
   },
   "route": "/sandbox/{name}/save",

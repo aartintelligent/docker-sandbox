@@ -4,56 +4,56 @@
   "response": {
     "ndjson": [
       {
-        "id": "5dd9f443d108",
+        "id": "c20d4b0e5cd1",
         "progressDetail": {
           "hidecounts": true
         },
         "status": "Already exists"
       },
       {
-        "id": "ef0aef407b96",
+        "id": "74071fd551d6",
         "progressDetail": {
           "hidecounts": true
         },
         "status": "Already exists"
       },
       {
-        "id": "5d3467ee6c4e",
+        "id": "3f62b42b78a0",
         "progressDetail": {
           "hidecounts": true
         },
         "status": "Already exists"
       },
       {
-        "id": "67bc58d4c309",
+        "id": "c50b9da3f8e2",
         "progressDetail": {
           "hidecounts": true
         },
         "status": "Already exists"
       },
       {
-        "id": "16b6fc7235fe",
+        "id": "0a7399578ab3",
         "progressDetail": {
           "hidecounts": true
         },
         "status": "Already exists"
       },
       {
-        "id": "5073f2ec9493",
+        "id": "bf8e7a5be5d3",
         "progressDetail": {
           "hidecounts": true
         },
         "status": "Already exists"
       },
       {
-        "id": "447a690e63ea",
+        "id": "d19466b1eda2",
         "progressDetail": {
           "hidecounts": true
         },
         "status": "Already exists"
       },
       {
-        "status": "Digest: sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80"
+        "status": "Digest: sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150"
       },
       {
         "status": "Status: Image is up to date for sbx/shell:latest"
