@@ -104,6 +104,84 @@ fn read(dir: &Path, file: &str) -> Value {
 }
 
 #[tokio::test]
+async fn every_kit_of_a_package_is_kept_under_the_forged_mixins() {
+    let dir = tempfile::tempdir().unwrap();
+    // A shell kit compiled with a mixin of its own, and the source image of
+    // that mixin.
+    let compiled = base_package(&dir.path().join("shell"));
+    let daemon = permissive().start();
+    let client = connect(&daemon).await;
+    let output = dir.path().join("forged");
+
+    let package = KitForge::new(client.clone())
+        .with_package(compiled)
+        .with_mixin(tools())
+        .forge(&output)
+        .await
+        .unwrap();
+
+    // The kits of the package, then the forged mixin, and the images of both.
+    assert_eq!(
+        package.kit_refs(),
+        [
+            "docker.io/sbx/shell@sha256:f3",
+            "/kits/compiled",
+            "/kits/acme-tools"
+        ]
+    );
+    let artifacts = package.kit_artifacts();
+    assert_eq!(artifacts[1]["manifest"]["name"], "compiled");
+    assert_eq!(artifacts[2]["manifest"]["name"], "acme-tools");
+    let images = package.images();
+    assert_eq!(images.len(), 2);
+    assert_eq!(images[0].reference.as_deref(), Some("sbx-kit-src:spec-old"));
+    assert_eq!(
+        std::fs::read(output.join("images/00.oci.tar")).unwrap(),
+        b"mixin source"
+    );
+    assert_eq!(
+        artifacts[2]["manifest"]["template"].as_str(),
+        images[1].reference.as_deref()
+    );
+    let metadata = read(&output, "kit.json");
+    assert_eq!(metadata["base"], "docker.io/sbx/shell@sha256:f3");
+    assert_eq!(
+        metadata["mixins"],
+        json!(["/kits/compiled", "/kits/acme-tools"])
+    );
+    assert_eq!(
+        metadata["images"][0],
+        json!({ "file": "images/00.oci.tar", "ref": "sbx-kit-src:spec-old" })
+    );
+
+    // The sandbox gets every kit; the images its daemon does not hold are
+    // loaded first.
+    package.create(&client, "job-42").await.unwrap();
+    let body = daemon.request("POST", "/sandbox").json();
+    assert_eq!(body["kits"].as_array().unwrap().len(), 3);
+    let loads = daemon
+        .requests()
+        .iter()
+        .filter(|request| request.path() == "/docker/images/load")
+        .count();
+    assert_eq!(loads, 2);
+
+    // A forge on the base kit alone is another composition.
+    let alone = KitForge::new(client.clone())
+        .with_base_package(base_package(&dir.path().join("shell")))
+        .with_mixin(tools());
+    let whole = KitForge::new(client)
+        .with_package(base_package(&dir.path().join("shell")))
+        .with_mixin(tools());
+    let cache = KitCache::new();
+    let (one, two) = (
+        cache.package(&alone).await.unwrap(),
+        cache.package(&whole).await.unwrap(),
+    );
+    assert_eq!((one.kit_refs().len(), two.kit_refs().len()), (2, 3));
+}
+
+#[tokio::test]
 async fn forged_packages_create_sandboxes_through_the_socket() {
     let dir = tempfile::tempdir().unwrap();
     let base = base_package(&dir.path().join("shell"));

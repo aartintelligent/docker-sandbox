@@ -55,7 +55,8 @@
 //! is to be kept. A package on disk is taken again by [`KitPackage::open`] for
 //! the next sandboxes, while it suits the daemon
 //! ([`KitPackage::suits`](docker_sandbox::kit::KitPackage::suits)), and
-//! [`KitForge::with_base_package`] takes its base kit for another composition.
+//! [`KitForge::with_base_package`] takes its base kit for another composition,
+//! [`KitForge::with_package`] every kit of it.
 //! [`KitCache`] keeps the package of each composition, in memory and in a
 //! directory when given one, and forges it again once it no longer suits.
 //!
