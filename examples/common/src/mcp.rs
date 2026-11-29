@@ -1,13 +1,17 @@
 //! MCP for the examples: the tools, served on standard input and output or
-//! over streamable HTTP, their registration with `sbx`, and the client that
-//! checks, from inside a sandbox, what its agent would see.
+//! over streamable HTTP, their registration with the `sbx` CLI, and the
+//! client that checks, from inside a sandbox, what its agent would see.
 //!
-//! MCP servers are registered on the host with `sbx mcp add`; the daemon then
-//! loads them into the gateway of a sandbox. The gateway answers inside the
-//! sandbox only: its port on the host refuses requests that do not come
-//! through the proxy of the sandbox. A client therefore checks a gateway from
-//! inside: [`SandboxClient`] builds the `mcp-client` example as a static
-//! binary for the sandbox, copies it there, and runs it.
+//! None of this is the library: the examples call the socket themselves (the
+//! MCP policy of the daemon, the loading of a server into the gateway of a
+//! sandbox, the URL of that gateway). What lives here is what they need
+//! around it. The registry of MCP servers is a file of the CLI, so a server
+//! is registered with `sbx mcp add` ([`Registration`]), and its secrets with
+//! `sbx secret set` ([`set_secret`]). The gateway answers inside the sandbox
+//! only: its port on the host refuses requests that do not come through the
+//! proxy of the sandbox. A client therefore checks a gateway from inside:
+//! [`SandboxClient`] builds the `mcp-client` example as a static binary for
+//! the sandbox, copies it there, and runs it.
 //!
 //! - **Local server**: the example registers its own binary with
 //!   [`SERVE_ARG`]; started that way, it serves [`ExampleTools`] on standard
@@ -25,9 +29,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use anyhow::{Context, Result, bail};
 use bytes::Bytes;
-use docker_sandbox::Client;
 use docker_sandbox::exec::ExecSpec;
-use docker_sandbox::mcp::McpServerCheck;
 use docker_sandbox::sandbox::Sandbox;
 use http_body_util::combinators::BoxBody;
 use http_body_util::{BodyExt, Full};
@@ -98,6 +100,20 @@ impl ExampleTools {
             .map_or(0, |d| d.as_secs())
             .to_string()
     }
+}
+
+/// The command `sbx` starts the running binary with to serve [`ExampleTools`]
+/// on standard input and output: its own path, then [`SERVE_ARG`].
+///
+/// # Errors
+///
+/// Fails when the path of the binary cannot be read, or is not UTF-8.
+pub fn serve_command() -> Result<Vec<String>> {
+    let exe = std::env::current_exe().context("locating the example binary")?;
+    let exe = exe
+        .to_str()
+        .context("the example binary path is not UTF-8")?;
+    Ok(vec![exe.to_owned(), SERVE_ARG.to_owned()])
 }
 
 /// Runs [`ExampleTools`] on standard input and output when the program was
@@ -261,53 +277,45 @@ pub struct Registration {
 }
 
 impl Registration {
-    /// Checks the running binary against the MCP policy of the daemon, then
-    /// registers it under `name` as a local server started with
-    /// [`SERVE_ARG`].
+    /// Registers `command` under `name` as a local server, with
+    /// `sbx mcp add <name> --command <program> --args <args>…`: `sbx` starts
+    /// it on the host for each sandbox that loads it. The example asks the
+    /// MCP policy of the daemon first.
     ///
     /// # Errors
     ///
-    /// Fails when the policy refuses the server or `sbx mcp add` fails.
-    pub async fn add(client: &Client, name: &str) -> Result<Self> {
-        let exe = std::env::current_exe().context("locating the example binary")?;
-        let exe = exe
-            .to_str()
-            .context("the example binary path is not UTF-8")?;
-        check(client, &McpServerCheck::local(name, [exe, SERVE_ARG])).await?;
-        sbx(
-            &["mcp", "add", name, "--command", exe, "--args", SERVE_ARG],
-            None,
-        )
-        .await?;
-        eprintln!("registered the local MCP server {name}");
+    /// Fails when `command` is empty, or when `sbx mcp add` fails.
+    pub async fn add(name: &str, command: &[String]) -> Result<Self> {
+        let (program, args) = command.split_first().context("the command is empty")?;
+        let mut cli = vec!["mcp", "add", name, "--command", program.as_str()];
+        for arg in args {
+            cli.extend(["--args", arg.as_str()]);
+        }
+        sbx(&cli, None).await?;
+        eprintln!("registered the local MCP server {name} (sbx mcp add)");
         Ok(Self {
             name: name.to_owned(),
         })
     }
 
-    /// Checks the server at `url` against the MCP policy of the daemon, then
-    /// registers it under `name` as a remote server sent `headers` (`Name:
-    /// value`, where `${placeholder}` is filled from [`set_secret`]).
+    /// Registers the server at `url` under `name` as a remote server sent
+    /// `headers` (`Name: value`, where `${placeholder}` is filled from
+    /// [`set_secret`]), with `sbx mcp add <name> --url <url>`. The example
+    /// asks the MCP policy of the daemon first.
     ///
     /// A loopback URL needs `--skip-ssrf-check`, which is passed: the example
     /// trusts its own server.
     ///
     /// # Errors
     ///
-    /// Fails when the policy refuses the server or `sbx mcp add` fails.
-    pub async fn add_remote(
-        client: &Client,
-        name: &str,
-        url: &str,
-        headers: &[&str],
-    ) -> Result<Self> {
-        check(client, &McpServerCheck::remote(name, url)).await?;
+    /// Fails when `sbx mcp add` fails.
+    pub async fn add_remote(name: &str, url: &str, headers: &[&str]) -> Result<Self> {
         let mut args = vec!["mcp", "add", name, "--url", url, "--skip-ssrf-check"];
         for header in headers {
             args.extend(["--header", header]);
         }
         sbx(&args, None).await?;
-        eprintln!("registered the remote MCP server {name} at {url}");
+        eprintln!("registered the remote MCP server {name} at {url} (sbx mcp add)");
         Ok(Self {
             name: name.to_owned(),
         })
@@ -371,18 +379,6 @@ pub async fn remove_secret(server: &str, placeholder: &str) -> Result<()> {
     sbx(&["secret", "rm", &key, "-f"], None).await?;
     sbx(&["secret", "rm", &format!("{key}:endpoint"), "-f"], None).await?;
     eprintln!("removed the secret {key} and its endpoint binding");
-    Ok(())
-}
-
-/// Checks `server` against the MCP policy of the daemon.
-async fn check(client: &Client, server: &McpServerCheck) -> Result<()> {
-    let check = client.mcp().check_registration(server).await?;
-    if !check.allowed {
-        bail!(
-            "the MCP policy of the daemon refuses the server {}",
-            server.name
-        );
-    }
     Ok(())
 }
 
@@ -510,35 +506,6 @@ impl SandboxClient {
             .collect();
         Ok(session(&lines))
     }
-}
-
-/// Checks from inside `sandbox` that its gateway serves [`ExampleTools`]:
-/// installs the client, then calls `sum` through the gateway, as the agent of
-/// the sandbox will.
-///
-/// # Errors
-///
-/// Fails when the client cannot be installed, the gateway lists no `sum`
-/// tool, or the tool answers wrongly.
-pub async fn check_gateway(sandbox: &Sandbox) -> Result<()> {
-    let client = SandboxClient::install(sandbox).await?;
-    let url = sandbox
-        .mcp_gateway()
-        .await?
-        .url
-        .context("the gateway has no URL")?;
-    let session = client.list(&url).await?;
-    let sum = session
-        .tool("sum")
-        .context("the gateway lists no sum tool")?;
-    let answer = client
-        .call(&url, sum, &serde_json::json!({ "a": 2, "b": 3 }))
-        .await?;
-    if answer != "5" {
-        bail!("the gateway answered sum(2, 3) = {answer}");
-    }
-    eprintln!("checked from inside the sandbox: the gateway answers sum(2, 3) = 5");
-    Ok(())
 }
 
 /// The session printed by the client.

@@ -1,51 +1,25 @@
-//! What the docker-sandbox examples share.
+//! What the docker-sandbox examples share: what is not the library.
 //!
-//! Each example shows one use of the library; the plumbing they all need lives
-//! here, so that their own code stays about the library:
+//! Each example is a tutorial: it writes every call to the crates itself,
+//! from the connection to the deletion of its sandbox, so that its reader
+//! sees the code a program needs. What lives here is what an example needs
+//! around those calls and that the library does not do:
 //!
-//! - [`connect`] reaches the daemon of the current user;
-//! - [`kit::forged`] forges a published kit without the `sbx` CLI, for the
-//!   agent examples;
-//! - [`kit::package`] compiles a kit once with the `sbx` CLI and caches it,
-//!   [`kit::package_with_mixin`] a composition with a mixin, and
-//!   [`kit::package_with_args`] a kit with arguments;
-//! - [`sandbox::with_sandbox`] creates a sandbox and deletes it whatever
-//!   happens;
-//! - [`terminal::relay`] plugs the local terminal into an interactive
-//!   execution, and [`host`] gives an agent session what `sbx run` passes
-//!   from the host;
-//! - [`credentials`] reads agent keys from the environment;
-//! - [`program::install`] builds a program of this workspace for a sandbox
-//!   and copies it there, [`program::install_tools`] the tools of
+//! - [`mcp`] serves the MCP tools of the examples (standard input and output,
+//!   streamable HTTP, with `rmcp`), registers them with the `sbx` CLI, which
+//!   holds the registry of MCP servers, and checks a gateway from inside a
+//!   sandbox with the `mcp-client` program;
+//! - [`program`] builds a program of this workspace as a static binary for a
+//!   sandbox and copies it there, [`program::install_tools`] the tools of
 //!   `sandbox-tools`;
-//! - [`mcp`] serves the MCP tools of the examples, registers them with
-//!   `sbx`, and checks a gateway from inside a sandbox;
-//! - [`agent`] runs a coding agent, with or without that server;
-//! - [`automation`] runs one unattended on a task, and checks its work.
+//! - [`terminal`] plugs the local terminal into an interactive execution, in
+//!   raw mode, and [`host`] reads the environment `sbx run` gives an agent
+//!   session from the host;
+//! - [`task`] writes the project the unattended examples give an agent, and
+//!   prints what the agent writes while it works.
 
-pub mod agent;
-pub mod automation;
-pub mod credentials;
 pub mod host;
-pub mod kit;
 pub mod mcp;
 pub mod program;
-pub mod sandbox;
+pub mod task;
 pub mod terminal;
-
-use anyhow::{Context, Result};
-use docker_sandbox::Client;
-
-/// Connects to the daemon of the current user and reports its version.
-///
-/// # Errors
-///
-/// Fails when the daemon is not running or speaks an unsupported API version.
-pub async fn connect() -> Result<Client> {
-    let client = Client::connect()
-        .await
-        .context("cannot reach sandboxd: is Docker Sandboxes (sbx) installed and running?")?;
-    let health = client.health();
-    eprintln!("sandboxd {} (API {})", health.version, health.api_version);
-    Ok(client)
-}

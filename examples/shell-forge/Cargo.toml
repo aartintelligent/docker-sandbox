@@ -22,6 +22,5 @@ workspace = true
 anyhow             = { workspace = true }
 docker-sandbox     = { workspace = true }
 docker-sandbox-kit = { workspace = true }
-example-common     = { workspace = true }
 serde_json         = { workspace = true }
 tokio              = { workspace = true }

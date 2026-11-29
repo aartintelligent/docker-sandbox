@@ -1,5 +1,12 @@
 # Examples
 
+Each example is a tutorial: read its source from top to bottom. Its header
+says what a program would use it for and lists its steps; its code follows
+those steps, and writes every call to the crates itself, from the connection
+to the deletion of its sandbox, with a comment saying why each call is there.
+The examples repeat one another on purpose, so that each one reads alone:
+what they share in [`common`](#common) is only what is not the library.
+
 Each example is a crate of its own, so that its dependencies are clear, and
 the examples form a workspace separate from the library, as in axum. Run one
 from the repository root:
@@ -13,16 +20,18 @@ cargo run --manifest-path examples/Cargo.toml -p example-shell-exec
 
 Every example talks to the daemon of the current user, creates the sandboxes
 it needs and deletes them when it ends, also on an error or Ctrl-C. Run them as
-the user owning the daemon, with the `sbx` CLI installed: the first run of a
-kit compiles it once with the CLI (see [`common/src/kit.rs`](common/src/kit.rs))
-and caches the package under `examples/target/kits/`. The kit images pulled on
-that occasion stay on the daemon, as the cache of the next sandboxes.
-The agent examples, [`shell-forge`](shell-forge/src/main.rs),
-[`agent-kit-forge`](agent-kit-forge/src/main.rs) and
-[`blueprint`](blueprint/src/main.rs) need no CLI for their kits:
-they forge their packages through the socket alone (`KitForge`, from
-`docker-sandbox-kit`), under `examples/target/forged/`, at every run. The `-mcp`
-variants still register their MCP server with `sbx mcp add`.
+the user owning the daemon. They forge their kits through the socket alone,
+without the `sbx` CLI (`KitForge`, from `docker-sandbox-kit`): the base kit is
+rebuilt from its published image, and a `KitCache` keeps the package under
+`examples/target/forged-cache/`, so that later runs take it from there while
+it suits the daemon. The kit images pulled on the first run stay on the
+daemon, as the cache of the next sandboxes. Two examples compile their kit
+once with the CLI instead, since that is their subject:
+[`shell-kits`](shell-kits/src/main.rs), a mixin given by reference, and
+[`agent-kit-args`](agent-kit-args/src/main.rs), kit arguments given as
+`sbx create --kit-arg` takes them; their packages are kept under
+`examples/target/kits/`. The MCP examples register their servers with
+`sbx mcp add`, the registry of MCP servers being a file of the CLI.
 
 When a kit declares a credential the daemon does not authorize, the creation
 of a sandbox reports it as withheld, and the examples print it: the daemon
@@ -107,8 +116,7 @@ What they measured on `sbx` v0.54.0:
 
 One example per agent `sbx` knows, and an `-mcp` variant that also gives the
 agent the MCP server of the examples. Each forges the kit of its agent from
-`docker.io/sbx/<agent>:latest` without the `sbx` CLI
-([`common/src/kit.rs`](common/src/kit.rs)), runs the agent session in the
+`docker.io/sbx/<agent>:latest` without the `sbx` CLI, runs the agent session in the
 local terminal, and deletes the sandbox when the session ends. The library
 refuses a kit that declares a capability it does not know the CLI to
 resolve, with its name: the order of the capabilities, which the daemon
@@ -144,8 +152,8 @@ Provider keys: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` (or
 `NEBIUS_API_KEY`, `XAI_API_KEY`.
 
 A key found in the environment is given to the sandbox of the example only,
-through its proxy (`ProxiedKey`, see
-[`common/src/credentials.rs`](common/src/credentials.rs)): the sandbox is
+through its proxy (`ProxiedKey`, see the `keys_from_env` function of each
+example): the sandbox is
 created with a placeholder in the variable the agent reads, and the proxy
 writes the key in its place in the requests to the hosts the kit declares for
 its service, `api.anthropic.com` and `mcp-proxy.anthropic.com` for Claude
@@ -157,11 +165,11 @@ it. A credential the daemon withholds instead is printed at creation. Without
 either, the agent offers its own login inside the session: `/login` for Claude
 Code, the device flow for Kiro.
 
-The agent session opens as `sbx run` opens it
-([`common/src/host.rs`](common/src/host.rs)): with the terminal type
+The agent session opens as `sbx run` opens it: with the terminal type
 (`TERM`, `COLORTERM`) and the time zone (`TZ`) of the host, its desktop
-session as `SBX_HOST_*` variables, through which the sandbox reaches it, and
-its SSH agent, unless the `ssh.agentForwardingEnabled` setting is off.
+session as `SBX_HOST_*` variables, through which the sandbox reaches it
+([`common/src/host.rs`](common/src/host.rs) reads them), and its SSH agent,
+unless the `ssh.agentForwardingEnabled` setting is off.
 
 ### Kit arguments
 
@@ -258,11 +266,12 @@ agent reached, from the activity log of the proxy.
 
 ## `common`
 
-[`common`](common/src/lib.rs) holds what several examples share, so that each
-example stays about the library: the connection, the kit cache (a kit alone,
-composed with a mixin of the examples, or with kit arguments), throw-away
-sandboxes (their creation reports the credentials the daemon withholds), the programs built for a sandbox and copied into it, the terminal
-relay and what `sbx run` passes from the host, agent credentials, the MCP
-servers (on standard input and output, or over streamable HTTP) and the client
-run in the sandbox, the flow of the agent examples and that of the unattended
-ones.
+[`common`](common/src/lib.rs) holds what the examples need around the library,
+and only that: the MCP tools of the examples, served with `rmcp` on standard
+input and output or over streamable HTTP, their registration with the `sbx`
+CLI and the client run in a sandbox to check a gateway; the programs of the
+workspace built as static binaries for a sandbox; the relay of the local
+terminal and the environment `sbx run` gives an agent session from the host;
+the `calc` task of the unattended examples and the printing of what an agent
+writes while it works. Every call to the crates is in the examples
+themselves.
