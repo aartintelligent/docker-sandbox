@@ -81,6 +81,7 @@ mixins of a directory are read. A spec breaking a rule is an
 | the variables of `keys`, `env` and the tokens of host servers set once | one value reaches the sandbox |
 | the token of a remote server set by a key or by `env` | the variable would not exist in the sandbox otherwise |
 | every workspace and mount an absolute path | a mount names a real path |
+| mounts only beside a workspace | the daemon refuses further workspaces without a primary one, which is read-write |
 | every mixin one the forge takes | known fields, commands and hosts the daemon applies |
 
 `spec.check_keys(&keys)` checks the values given at launch (`Keys`): one for

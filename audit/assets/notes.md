@@ -550,6 +550,13 @@ policy, and the proxy answers `502` for a host the policy lets through.
   single file held `:ro` inside a writable workspace cannot be written. The
   working directory of the sandbox is the primary workspace. Without a path,
   there is no `workspace` field and no bind mount.
+- Further workspaces need a primary one: a creation request with
+  `additional_workspaces` and no `workspace`, which the CLI never sends, is
+  refused with `400 invalid_input` ("additional_workspaces requires a primary
+  workspace") before anything is pulled, and no sandbox is created. The
+  primary workspace is read-write: `sbx create shell DIR:ro` is refused by the
+  CLI itself ("primary workspace must be read/write"), and the request has no
+  field to make it read-only.
 - Clone mode: `"clone": true` with the repository as `workspace`. The host
   repository is mounted read-only at `/run/sandbox/source`; the clone sits at
   the path of the repository, with its history, and the agent commits there.

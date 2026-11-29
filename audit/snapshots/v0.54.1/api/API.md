@@ -561,6 +561,13 @@ policy, and the proxy answers `502` for a host the policy lets through.
   single file held `:ro` inside a writable workspace cannot be written. The
   working directory of the sandbox is the primary workspace. Without a path,
   there is no `workspace` field and no bind mount.
+- Further workspaces need a primary one: a creation request with
+  `additional_workspaces` and no `workspace`, which the CLI never sends, is
+  refused with `400 invalid_input` ("additional_workspaces requires a primary
+  workspace") before anything is pulled, and no sandbox is created. The
+  primary workspace is read-write: `sbx create shell DIR:ro` is refused by the
+  CLI itself ("primary workspace must be read/write"), and the request has no
+  field to make it read-only.
 - Clone mode: `"clone": true` with the repository as `workspace`. The host
   repository is mounted read-only at `/run/sandbox/source`; the clone sits at
   the path of the repository, with its history, and the agent commits there.
@@ -619,16 +626,16 @@ policy, and the proxy answers `502` for a host the policy lets through.
 | daemon | GET | `/daemon/loglevel` | yes | 200 | daemon-loglevel |
 | daemon | POST | `/daemon/loglevel/{target}` | yes | 204, 400 | loglevel-invalid-level, loglevel-restore, loglevel-set-same, loglevel-unknown-target |
 | daemon | GET | `/daemon/settings` | yes | 200 | cp-from-a, cp-to-a, create-a, create-a-plain, create-ab1-plain, create-ab3-plain |
-| daemon | DELETE | `/daemon/settings/{key}` | yes | 204, 404 | setting-unset-unknown, settings-unset |
-| daemon | GET | `/daemon/settings/{key}` | yes | 200, 404 | create-c-clone, kit-forge-library, kit-forge-library-shell, setting-get-unknown, settings-get, settings-unset |
-| daemon | POST | `/daemon/settings/{key}` | yes | 200, 404 | setting-set-unknown, settings-set-default, settings-set-override |
-| docker | GET | `/docker/images` | yes | 200 | kit-compile, kit-compile-caps, kit-compile-cred-echo, kit-compile-json, kit-compile-net, template-ls |
+| daemon | DELETE | `/daemon/settings/{key}` | yes | 204, 404 | setting-unset-unknown, settings-unset, shortcut-shell-unset |
+| daemon | GET | `/daemon/settings/{key}` | yes | 200, 404 | create-c-clone, kit-forge-library, kit-forge-library-shell, kit-forge-shortcut, setting-get-unknown, settings-get |
+| daemon | POST | `/daemon/settings/{key}` | yes | 200, 404 | setting-set-unknown, settings-set-default, settings-set-override, shortcut-shell-set |
+| docker | GET | `/docker/images` | yes | 200 | kit-compile, kit-compile-caps, kit-compile-cred-echo, kit-compile-json, kit-compile-net, kit-compile-shortcut |
 | docker | POST | `/docker/images/create` | yes | 200, 403 | image-pull, image-pull-unknown, kit-forge-agent, kit-forge-base, kit-forge-base-eff, kit-forge-base-min |
 | docker | GET | `/docker/images/export` | yes | 200, 404 | image-export-unknown, kit-forge-agent, kit-forge-base, kit-forge-base-eff, kit-forge-base-min, kit-forge-base-sel |
 | docker | GET | `/docker/images/inspect` | yes | 200, 404 | create-a, create-a-plain, create-ab1-plain, create-ab3-plain, create-b-from-template, create-b-static-mcp |
 | docker | POST | `/docker/images/load` | yes | 200, 500 | create-cq-cred-required, create-cr-cred, create-if-install-fail, create-ifn-install-fail, create-m-mcp, create-n-net |
 | docker | GET | `/docker/images/local-metadata` | yes | 200 | create-a, create-a-plain, create-ab1-plain, create-ab3-plain, create-b-static-mcp, create-c-clone |
-| docker | DELETE | `/docker/images/remove` | yes | 200, 404 | image-remove-unknown, kit-compile-caps, kit-compile-cred-echo, kit-compile-json, template-rm, template-rm-2 |
+| docker | DELETE | `/docker/images/remove` | yes | 200, 404 | image-remove-unknown, kit-compile-caps, kit-compile-cred-echo, kit-compile-json, kit-compile-shortcut, template-rm |
 | events | GET | `/events` | yes | 200 | events-stream |
 | mcp | GET | `/mcp/gateway-mode` | yes | 200 | mcp-auth-status, mcp-ls |
 | mcp | POST | `/mcp/registration/check` | yes | 200, 400 | mcp-add-local, mcp-registration-empty, mcp-registration-minimal, mcp-registration-remote |
@@ -652,7 +659,7 @@ policy, and the proxy answers `502` for a host the policy lets through.
 | sandbox | POST | `/sandbox/{name}/debug/vm` | yes | 400 | debug-vm-post-empty, debug-vm-post-metrics |
 | exec | POST | `/sandbox/{name}/exec` | yes | 200, 400, 404, 409 | cp-from-a, cp-to-a, exec-blocked, exec-empty-cmd, exec-env, exec-missing-program |
 | exec | GET | `/sandbox/{name}/exec/{exec_id}` | yes | 200, 404 | create-c-clone, exec-a, exec-a-mark, exec-a-opts, exec-a-stdin, exec-b-saved |
-| exec | POST | `/sandbox/{name}/exec/{exec_id}/resize` | yes | 404, 409 | exec-tty, exec-tty-sized, resize-unknown-exec, run-r-tty |
+| exec | POST | `/sandbox/{name}/exec/{exec_id}/resize` | yes | 200, 404, 409 | exec-tty, exec-tty-sized, resize-unknown-exec, run-r-tty |
 | exec | POST | `/sandbox/{name}/exec/attach` | yes | 101, 409 | attach-stopped, create-c-clone, exec-a, exec-a-mark, exec-a-opts, exec-a-stdin |
 | sandbox | GET | `/sandbox/{name}/files` | yes | 404, 409 | cp-from-a, files-get-missing, files-get-stopped |
 | sandbox | PUT | `/sandbox/{name}/files` | yes | 200, 409, 500 | cp-to-a, files-put-missing-dir, files-put-stopped |
@@ -862,6 +869,19 @@ Background requests omitted: `GET /daemon/health`, `GET /daemon/settings`, `GET 
 2. `GET /docker/images/local-metadata`
 3. `GET /docker/images/inspect`
 4. `POST /sandbox`
+
+**kit-forge-m**
+
+1. `POST /docker/images/create`
+2. `GET /docker/images/export`
+
+**create-m-mounts-only**
+
+1. `POST /sandbox`
+
+**inspect-m-absent**
+
+1. `GET /sandbox/{name}`
 
 **daemon-loglevel**
 
@@ -1758,6 +1778,45 @@ Background requests omitted: `GET /daemon/health`, `GET /daemon/settings`, `GET 
 1. `GET /daemon/settings/{key}`
 2. `POST /docker/images/create`
 3. `GET /docker/images/export`
+
+**shortcut-shell-set**
+
+1. `POST /daemon/settings/{key}`
+
+**kit-compile-shortcut**
+
+1. `GET /docker/images`
+2. `POST /docker/images/load`
+3. `GET /sandbox/{name}`
+4. `GET /docker/images/local-metadata`
+5. `GET /docker/images/inspect`
+6. `POST /sandbox`
+7. `GET /sandbox/{name}`
+8. `POST /sandbox/{name}/start`
+9. `GET /sandbox/{name}/session`
+10. `GET /sandbox/{name}`
+11. `DELETE /sandbox/{name}`
+12. `GET /docker/images`
+13. `DELETE /docker/images/remove`
+14. `GET /docker/images`
+15. `POST /docker/images/load`
+16. `POST /sandbox`
+17. `GET /sandbox/{name}`
+18. `DELETE /sandbox/{name}`
+19. `GET /docker/images`
+20. `DELETE /docker/images/remove`
+
+**kit-forge-shortcut**
+
+1. `GET /daemon/settings/{key}`
+2. `POST /docker/images/create`
+3. `GET /docker/images/export`
+
+**shortcut-shell-unset**
+
+1. `GET /daemon/settings/{key}`
+2. `DELETE /daemon/settings/{key}`
+3. `GET /daemon/settings/{key}`
 
 **load-forged-base**
 
@@ -2757,11 +2816,11 @@ Endless ndjson stream (`Transfer-Encoding: chunked`). On connection, the daemon 
 |---|---|---|---|
 | `policy.network` | `allowed` | 121 | action, data, id, sandbox_name, seq, timestamp, type |
 | `policy.network` | `blocked` | 110 | action, data, id, sandbox_name, seq, timestamp, type |
-| `sandbox.lifecycle` | `created` | 62 | action, id, sandbox_id, sandbox_name, seq, timestamp, type |
-| `sandbox.lifecycle` | `deleted` | 62 | action, created_at, id, sandbox_id, sandbox_name, seq, timestamp, type |
-| `sandbox.lifecycle` | `started` | 58 | action, created_at, id, sandbox_id, sandbox_name, seq, timestamp, type |
-| `sandbox.lifecycle` | `stopped` | 58 | action, created_at, id, sandbox_id, sandbox_name, seq, timestamp, type |
-| `sandbox.ports` | `published` | 125 | action, data, id, sandbox_name, seq, timestamp, type |
+| `sandbox.lifecycle` | `created` | 64 | action, id, sandbox_id, sandbox_name, seq, timestamp, type |
+| `sandbox.lifecycle` | `deleted` | 64 | action, created_at, id, sandbox_id, sandbox_name, seq, timestamp, type |
+| `sandbox.lifecycle` | `started` | 60 | action, created_at, id, sandbox_id, sandbox_name, seq, timestamp, type |
+| `sandbox.lifecycle` | `stopped` | 60 | action, created_at, id, sandbox_id, sandbox_name, seq, timestamp, type |
+| `sandbox.ports` | `published` | 129 | action, data, id, sandbox_name, seq, timestamp, type |
 | `sync` | `complete` | 1 | action, id, timestamp, type |
 
 `policy.network` / `allowed`:
@@ -2770,16 +2829,16 @@ Endless ndjson stream (`Transfer-Encoding: chunked`). On connection, the daemon 
 {
   "action": "allowed",
   "data": {
-    "count": 1,
-    "host": "audit-orphan-control.example.invalid:80",
-    "last_seen": "2026-11-28T12:38:43.942299094+01:00",
+    "count": 5,
+    "host": "mcp-gateway.docker.internal:80",
+    "last_seen": "2026-11-29T01:12:04.609301826+01:00",
     "proxy_type": "forward",
-    "rule": "<dial failed>",
-    "since": "2026-11-28T12:38:43.942299094+01:00"
+    "rule": "<daemon-managed alias>",
+    "since": "2026-11-29T01:12:02.764538856+01:00"
   },
-  "id": "a7840808-1d39-4de7-bc23-39b0cde4fbbd",
-  "sandbox_name": "audit-ab3",
-  "timestamp": "2026-11-28T12:41:09.679986133+01:00",
+  "id": "8807e9a2-8ef3-482d-a47d-b6c627f992a6",
+  "sandbox_name": "example-opencode-2364078",
+  "timestamp": "2026-11-29T01:36:00.504179515+01:00",
   "type": "policy.network"
 }
 ```
@@ -2790,17 +2849,17 @@ Endless ndjson stream (`Transfer-Encoding: chunked`). On connection, the daemon 
 {
   "action": "blocked",
   "data": {
-    "count": 1,
-    "host": "audit-kit-deny.example.com:80",
-    "last_seen": "2026-11-28T12:38:43.93451347+01:00",
-    "proxy_type": "forward",
-    "reason": "Denied by local rule",
-    "rule": "denied: rule \"kit:audit-ab3:deny\" matched op(action=net:connect:tcp, resource=net:domain:audit-kit-deny.example.com:80)",
-    "since": "2026-11-28T12:38:43.93451347+01:00"
+    "count": 2,
+    "host": "172.17.0.0:3128",
+    "last_seen": "2026-11-29T00:36:37.150358115+01:00",
+    "proxy_type": "network",
+    "reason": "Direct TCP connections not allowed",
+    "rule": "<tcp proxy policy>",
+    "since": "2026-11-29T00:36:37.150066232+01:00"
   },
-  "id": "93a71a3e-a551-49b2-a971-b6816aae0e25",
-  "sandbox_name": "audit-ab3",
-  "timestamp": "2026-11-28T12:41:09.680508842+01:00",
+  "id": "7f9710d5-a702-4305-8704-581fd7464511",
+  "sandbox_name": "example-kit-args-2278575",
+  "timestamp": "2026-11-29T01:36:00.504672036+01:00",
   "type": "policy.network"
 }
 ```
@@ -2810,11 +2869,11 @@ Endless ndjson stream (`Transfer-Encoding: chunked`). On connection, the daemon 
 ```json
 {
   "action": "created",
-  "id": "020bf66e-54f9-4268-8823-bf9bcf1a89c2",
-  "sandbox_id": "08ea2363-3782-4e56-9062-479d91d49318",
+  "id": "9ed1f4f8-b44c-4843-bce5-ac26110d668c",
+  "sandbox_id": "a997ca9d-da2d-4066-b3e7-ea4b89b84af6",
   "sandbox_name": "audit-a",
   "seq": 1,
-  "timestamp": "2026-11-28T12:41:17.354365945+01:00",
+  "timestamp": "2026-11-29T01:36:10.285857831+01:00",
   "type": "sandbox.lifecycle"
 }
 ```
@@ -2824,12 +2883,12 @@ Endless ndjson stream (`Transfer-Encoding: chunked`). On connection, the daemon 
 ```json
 {
   "action": "deleted",
-  "created_at": "2026-11-28T12:41:43+01:00",
-  "id": "5c57fe64-122e-4221-9262-f292a06dee14",
-  "sandbox_id": "ed249621-8ca5-4f09-8c9c-3562d78e87f5",
+  "created_at": "2026-11-29T01:36:38+01:00",
+  "id": "786d2a30-70f0-42bb-94fe-c2d48a4be388",
+  "sandbox_id": "b48fd1d7-d6b1-4e48-9549-a79ac6a3f64e",
   "sandbox_name": "audit-env",
   "seq": 14,
-  "timestamp": "2026-11-28T12:41:45.66686115+01:00",
+  "timestamp": "2026-11-29T01:36:40.854613898+01:00",
   "type": "sandbox.lifecycle"
 }
 ```
@@ -2839,12 +2898,12 @@ Endless ndjson stream (`Transfer-Encoding: chunked`). On connection, the daemon 
 ```json
 {
   "action": "started",
-  "created_at": "2026-11-28T12:41:17+01:00",
-  "id": "6ab0ffc5-91ce-4e6c-88fc-6e8037ce8165",
-  "sandbox_id": "08ea2363-3782-4e56-9062-479d91d49318",
+  "created_at": "2026-11-29T01:36:10+01:00",
+  "id": "d11eabbf-dc45-41f6-85a8-ce528330616b",
+  "sandbox_id": "a997ca9d-da2d-4066-b3e7-ea4b89b84af6",
   "sandbox_name": "audit-a",
   "seq": 2,
-  "timestamp": "2026-11-28T12:41:18.818590789+01:00",
+  "timestamp": "2026-11-29T01:36:11.194624356+01:00",
   "type": "sandbox.lifecycle"
 }
 ```
@@ -2854,12 +2913,12 @@ Endless ndjson stream (`Transfer-Encoding: chunked`). On connection, the daemon 
 ```json
 {
   "action": "stopped",
-  "created_at": "2026-11-28T12:41:43+01:00",
-  "id": "c4a5df9f-247f-49aa-8bb6-6d6a89e21160",
-  "sandbox_id": "ed249621-8ca5-4f09-8c9c-3562d78e87f5",
+  "created_at": "2026-11-29T01:36:38+01:00",
+  "id": "fe814466-d730-4484-a47a-d100be12c57f",
+  "sandbox_id": "b48fd1d7-d6b1-4e48-9549-a79ac6a3f64e",
   "sandbox_name": "audit-env",
   "seq": 12,
-  "timestamp": "2026-11-28T12:41:45.597232802+01:00",
+  "timestamp": "2026-11-29T01:36:40.710188744+01:00",
   "type": "sandbox.lifecycle"
 }
 ```
@@ -2872,10 +2931,10 @@ Endless ndjson stream (`Transfer-Encoding: chunked`). On connection, the daemon 
   "data": {
     "ports": []
   },
-  "id": "d7cccf4d-ae39-46ff-93b9-77113425de62",
+  "id": "42e9e580-1c49-4015-981b-40d8acfd552b",
   "sandbox_name": "audit-a",
   "seq": 3,
-  "timestamp": "2026-11-28T12:41:18.818600185+01:00",
+  "timestamp": "2026-11-29T01:36:11.194626978+01:00",
   "type": "sandbox.ports"
 }
 ```
@@ -2885,8 +2944,8 @@ Endless ndjson stream (`Transfer-Encoding: chunked`). On connection, the daemon 
 ```json
 {
   "action": "complete",
-  "id": "5a6c3bbb-9a07-4516-8281-e6f8a1c51e71",
-  "timestamp": "2026-11-28T12:41:09.688765592+01:00",
+  "id": "dd113e1a-eb82-4f69-84f6-0882724c499c",
+  "timestamp": "2026-11-29T01:36:00.512177501+01:00",
   "type": "sync"
 }
 ```
@@ -2899,22 +2958,22 @@ Response 200 `application/json`:
 
 ```json
 {
-  "daemon_uptime_seconds": 300549.10989942,
+  "daemon_uptime_seconds": 347067.316727685,
   "daemon_version": "v0.54.1",
   "docker": {
     "containers": [
       {
-        "created": "2026-11-28T11:48:24Z",
-        "id": "70304460fac369dfbd2556d11c02978ff35e8cce35397daa951aaaf2cdd8ea94",
+        "created": "2026-11-29T00:43:43Z",
+        "id": "083812d9694304325f0f6e98b365a78d7323d6f702009d695b6d9cd2f463297a",
         "name": "audit-w",
         "tracked": true
       }
     ],
     "networks": [
       {
-        "created": "2026-11-28T11:48:24.309367485Z",
+        "created": "2026-11-29T00:43:43.08139547Z",
         "driver": "gvisor",
-        "id": "bf06514fb12a9c7d8fcac254cd7f322123783824ecc9c033d965e1d8aa4eaad4",
+        "id": "55b37d22c17ec7787d1fbaca38235ab1723737e151843713530a63aedcb5fc88",
         "name": "audit-w",
         "sandbox_managed": true
       }
@@ -2944,11 +3003,11 @@ Response 200 `application/json`:
       "agent_name": "shell",
       "custom_secrets": [],
       "has_proxy_state": true,
-      "id": "ad9dce3f-753a-4010-8786-881b523c6eac",
-      "image": "sandbox-kit-assembled:7ed1ba819f4b7b6e",
-      "image_digest": "sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80",
+      "id": "caa37247-1d81-4db5-ac35-670539a5eb74",
+      "image": "sandbox-kit-assembled:f1f2bf639da5a346",
+      "image_digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
       "kits": [
-        "docker.io/sbx/shell@sha256:5dd9f443d1089a2296d2c73b
+        "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb
 … (truncated)
 ```
 
@@ -2959,11 +3018,11 @@ Response 200 `application/json`:
 ```json
 {
   "disk": {
-    "free_bytes": 264573865984,
+    "free_bytes": 234224009216,
     "total_bytes": 982240026624
   },
   "info": {
-    "CapturedAt": "2026-11-28T11:41:49.649842052Z",
+    "CapturedAt": "2026-11-29T00:36:44.651702808Z",
     "ContainerdConfig": {
       "DisabledPlugins": [
         "io.containerd.server.v1.grpc",
@@ -3019,13 +3078,13 @@ Response 200 `application/json`:
     {
       "containers": 0,
       "created_at": "2026-11-27T02:45:19.063365449Z",
-      "id": "sha256:bd4f4c5355ac4c95d538e25839ad49997641bc4566288bda060699101da7af9f",
+      "id": "sha256:40426986ca4718a6258fd041252d4418a61518ccd6599458182977a8c8f1a660",
       "names": [
         "docker.io/sbx/claude:latest"
       ],
       "shared_size": 0,
-      "size": 1583157059,
-      "unique_size": 1583157059
+      "size": 1583476092,
+      "unique_size": 1583476092
     },
     {
       "containers": 0,
@@ -3054,8 +3113,8 @@ Response 200 `application/json`:
   "summaries": [
     {
       "active": 0,
-      "reclaimable": 14612340406,
-      "size": 14612340406,
+      "reclaimable": 14612962573,
+      "size": 14612962573,
       "total_count": 11,
       "type": "Images"
     },
@@ -3216,12 +3275,13 @@ Response 200 `application/json`:
 
 ```json
 {
-  "default": "10g",
-  "description": "Size of a sandbox's /var/lib/docker volume (minimum 512 MiB; e.g. \"10g\"). Applies to sandboxes created after the change; existing volumes are never resized. Set DOCKER_SANDBOXES_DOCKER_SIZE to overrid…",
-  "key": "sandbox.disk.dockerVolume",
-  "source": "default",
+  "changed": true,
+  "default": "",
+  "description": "Kit reference (registry reference, oci:// or git+ URL, or absolute path) that `sbx run shell` and `sbx create shell` resolve instead of the default kit for shell. Applies to local sandboxes only. Unse…",
+  "key": "kit.shortcuts.shell",
+  "source": "override",
   "type": "string",
-  "value": "<redacted:3>"
+  "value": "<redacted:9>"
 }
 ```
 
@@ -3243,29 +3303,30 @@ Response 200 `application/json`:
 [
   {
     "agent": "shell",
-    "created_at": "2026-11-19T17:01:03Z",
-    "digest": "sha256:aa2a111941c99992d59c64946f8c56855a242943264dd993251851d055c06ddf",
-    "id": "sha256:aa2a111941c99992d59c64946f8c56855a242943264dd993251851d055c06ddf",
+    "created_at": "2026-11-29T00:37:25Z",
+    "digest": "sha256:de52e8646c10111c5b016d362c14b7a9bb6b0e075af80911547ef1efcff79034",
+    "id": "sha256:de52e8646c10111c5b016d362c14b7a9bb6b0e075af80911547ef1efcff79034",
     "repository": "docker.io/library/sandbox-kit-assembled",
-    "size": 229714952,
-    "tag": "10c58844be7f40fc"
+    "size": 230231236,
+    "tag": "7c8a16a0a1e4c48a"
   },
   {
     "agent": "shell",
-    "created_at": "2026-11-19T17:01:03Z",
-    "digest": "sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80",
-    "id": "sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80",
+    "created_at": "2026-11-28T14:44:40Z",
+    "digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+    "id": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
     "repository": "docker.io/library/sandbox-kit-assembled",
-    "size": 229810346,
-    "tag": "10c58844be7f40fc-kit-0"
+    "size": 229847040,
+    "tag": "f1f2bf639da5a346"
   },
   {
-    "created_at": "2026-11-28T11:43:11Z",
-    "digest": "sha256:26ab1ac51d6c7b4caa4294bfff85133fef1443f8065ef35c3c4ed17a5514927d",
-    "id": "sha256:26ab1ac51d6c7b4caa4294bfff85133fef1443f8065ef35c3c4ed17a5514927d",
+    "agent": "shell",
+    "created_at": "2026-11-28T14:44:40Z",
+    "digest": "sha256:ad3045f02735ae0de61cde56e1248894160b0f71c848600bbf35ed84a19054c9",
+    "id": "sha256:ad3045f02735ae0de61cde56e1248894160b0f71c848600bbf35ed84a19054c9",
     "repository": "docker.io/library/sandbox-kit-assembled",
-    "size": 6077,
-    "tag": "10c58844be7f40fc-kit-1"
+    "size": 229763046,
+    "tag": "ff581ffe7ff1c2d1"
   },
   "… +16 more items"
 ]
@@ -3282,21 +3343,21 @@ Response 200 `application/x-ndjson`:
 ```json
 [
   {
-    "id": "5dd9f443d108",
+    "id": "c20d4b0e5cd1",
     "progressDetail": {
       "hidecounts": true
     },
     "status": "Already exists"
   },
   {
-    "id": "ef0aef407b96",
+    "id": "74071fd551d6",
     "progressDetail": {
       "hidecounts": true
     },
     "status": "Already exists"
   },
   {
-    "id": "5d3467ee6c4e",
+    "id": "3f62b42b78a0",
     "progressDetail": {
       "hidecounts": true
     },
@@ -3347,14 +3408,14 @@ Response 200 `application/json`:
     "bash",
     "-l"
   ],
-  "created_at": "2026-11-19T17:01:03Z",
+  "created_at": "2026-11-28T14:44:40.681804371Z",
   "entrypoint": [
     "bash",
     "-c",
     "exec \"$@\"",
     "… +1 more items"
   ],
-  "id": "sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80",
+  "id": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
   "user": "1000"
 }
 ```
@@ -3413,7 +3474,7 @@ Response 200 `application/json`:
 
 ```json
 {
-  "message": "removed image \"docker.io/library/sandbox-kit-assembled:3aa0410f74947781-template\""
+  "message": "removed image \"docker.io/library/sandbox-kit-assembled:62b7a81329beee96-template\""
 }
 ```
 
@@ -3434,46 +3495,46 @@ Response 200 `application/x-ndjson`:
   {
     "action": "allowed",
     "data": {
-      "count": 1,
-      "host": "audit-orphan-control.example.invalid:80",
-      "last_seen": "2026-11-28T12:38:43.942299094+01:00",
+      "count": 5,
+      "host": "mcp-gateway.docker.internal:80",
+      "last_seen": "2026-11-29T01:12:04.609301826+01:00",
       "proxy_type": "forward",
-      "rule": "<dial failed>",
-      "since": "2026-11-28T12:38:43.942299094+01:00"
+      "rule": "<daemon-managed alias>",
+      "since": "2026-11-29T01:12:02.764538856+01:00"
     },
-    "id": "a7840808-1d39-4de7-bc23-39b0cde4fbbd",
-    "sandbox_name": "audit-ab3",
-    "timestamp": "2026-11-28T12:41:09.679986133+01:00",
+    "id": "8807e9a2-8ef3-482d-a47d-b6c627f992a6",
+    "sandbox_name": "example-opencode-2364078",
+    "timestamp": "2026-11-29T01:36:00.504179515+01:00",
     "type": "policy.network"
   },
   {
     "action": "allowed",
     "data": {
       "count": 1,
-      "host": "postman-echo.com:80",
-      "last_seen": "2026-11-28T12:11:24.006391762+01:00",
-      "proxy_type": "forward",
+      "host": "models.opencode.ai:443",
+      "last_seen": "2026-11-29T01:12:03.273988603+01:00",
+      "proxy_type": "forward-bypass",
       "rule": "",
-      "since": "2026-11-28T12:11:24.006391762+01:00"
+      "since": "2026-11-29T01:12:03.273988603+01:00"
     },
-    "id": "86b52b72-38c9-498d-880c-e7a39c0bf8e5",
-    "sandbox_name": "docker-sandbox-proxied-key-1162914",
-    "timestamp": "2026-11-28T12:41:09.680034311+01:00",
+    "id": "98980f70-8630-4f46-b1ce-9de4ae0a9145",
+    "sandbox_name": "example-opencode-2364078",
+    "timestamp": "2026-11-29T01:36:00.504215127+01:00",
     "type": "policy.network"
   },
   {
     "action": "allowed",
     "data": {
-      "count": 1,
-      "host": "dhi.io:80",
-      "last_seen": "2026-11-28T12:11:13.22160448+01:00",
+      "count": 3,
+      "host": "mcp-gateway.docker.internal:80",
+      "last_seen": "2026-11-29T01:10:47.23070041+01:00",
       "proxy_type": "forward",
-      "rule": "",
-      "since": "2026-11-28T12:11:13.22160448+01:00"
+      "rule": "<daemon-managed alias>",
+      "since": "2026-11-29T01:10:45.959267628+01:00"
     },
-    "id": "f9c9c8db-bf39-49d0-bbe5-6603a46cfcb6",
-    "sandbox_name": "docker-sandbox-forged-claude-1162914",
-    "timestamp": "2026-11-28T12:41:09.680041018+01:00",
+    "id": "384a0919-fd2a-4794-ade3-58176dc7fe02",
+    "sandbox_name": "example-opencode-2359852",
+    "timestamp": "2026-11-29T01:36:00.504221028+01:00",
     "type": "policy.network"
   }
 ]
@@ -3624,50 +3685,51 @@ Response 200 `application/json`:
 {
   "allowed_hosts": [
     {
-      "count_since": 1,
-      "host": "audit-orphan-control.example.invalid:80",
-      "last_seen": "2026-11-28T12:38:43.942299094+01:00",
+      "count_since": 5,
+      "host": "mcp-gateway.docker.internal:80",
+      "last_seen": "2026-11-29T01:12:04.609301826+01:00",
       "proxy_type": "forward",
-      "rule": "<dial failed>",
-      "since": "2026-11-28T12:38:43.942299094+01:00",
-      "vm_name": "audit-ab3"
+      "rule": "<daemon-managed alias>",
+      "since": "2026-11-29T01:12:02.764538856+01:00",
+      "vm_name": "example-opencode-2364078"
     },
     {
       "count_since": 1,
-      "host": "postman-echo.com:80",
-      "last_seen": "2026-11-28T12:11:24.006391762+01:00",
-      "proxy_type": "forward",
+      "host": "models.opencode.ai:443",
+      "last_seen": "2026-11-29T01:12:03.273988603+01:00",
+      "proxy_type": "forward-bypass",
       "rule": "",
-      "since": "2026-11-28T12:11:24.006391762+01:00",
-      "vm_name": "docker-sandbox-proxied-key-1162914"
+      "since": "2026-11-29T01:12:03.273988603+01:00",
+      "vm_name": "example-opencode-2364078"
     },
     {
-      "count_since": 1,
-      "host": "dhi.io:80",
-      "last_seen": "2026-11-28T12:11:13.22160448+01:00",
+      "count_since": 3,
+      "host": "mcp-gateway.docker.internal:80",
+      "last_seen": "2026-11-29T01:10:47.23070041+01:00",
       "proxy_type": "forward",
-      "rule": "",
-      "since": "2026-11-28T12:11:13.22160448+01:00",
-      "vm_name": "docker-sandbox-forged-claude-1162914"
+      "rule": "<daemon-managed alias>",
+      "since": "2026-11-29T01:10:45.959267628+01:00",
+      "vm_name": "example-opencode-2359852"
     },
     "… +97 more items"
   ],
   "blocked_hosts": [
     {
-      "count_since": 1,
-      "host": "audit-kit-deny.example.com:80",
-      "last_seen": "2026-11-28T12:38:43.93451347+01:00",
-      "proxy_type": "forward",
-      "reason": "Denied by local rule",
-      "rule": "denied: rule \"kit:audit-ab3:deny\" matched op(action=net:connect:tcp, resource=net:domain:audit-kit-deny.example.com:80)",
-      "since": "2026-11-28T12:38:43.93451347+01:00",
-      "vm_name": "audit-ab3"
+      "count_since": 2,
+      "host": "172.17.0.0:3128",
+      "last_seen": "2026-11-29T00:36:37.150358115+01:00",
+      "proxy_type": "network",
+      "reason": "Direct TCP connections not allowed",
+      "rule": "<tcp proxy policy>",
+      "since": "2026-11-29T00:36:37.150066232+01:00",
+      "vm_name": "example-kit-args-2278575"
     },
     {
       "count_since": 2,
-      "host": "172.17.0.0:3128",
-      "last_seen": "2026-11-28T12:11:13.458043699+01:00",
-      "pr
+      "host": "[fd44:49a1:423a::]:3128",
+      "last_seen": "2026-11-29T00:36:37.150347758+01:00",
+      "proxy_type": "network",
+      "re
 … (truncated)
 ```
 
@@ -3794,7 +3856,7 @@ Response 200 `application/json`:
             "udp"
           ],
           "resource": "audit-deny.example.com",
-          "rule_id": "f063b1fd-f6db-4011-89ae-bbdea2227387"
+          "rule_id": "6daf498a-6aba-4894-8b41-ee467d60dba4"
         }
       ],
       "resources": [
@@ -3865,7 +3927,7 @@ Request `application/json`:
     {
       "agentContext": "This is a plain shell sandbox on DHI: bash, git, apt, a Docker\nengine (compose/buildx) that sbx starts for you, curl, gh, jq,\nmake, and Python 3 with pip and uv. This kit ships no network\npolicy of it…",
       "kitHubPublication": {
-        "digest": "sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80",
+        "digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
         "repository": "sbx/shell"
       },
       "kitUsage": {
@@ -3899,9 +3961,9 @@ Response 200 `application/x-ndjson`:
   {
     "result": {
       "agent": "shell",
-      "id": "aaeb7848-0a21-4d36-888e-2b45fd94bbce",
+      "id": "07c5434c-88f9-4356-9092-48eab801ce71",
       "mcp": {
-        "port": 46403,
+        "port": 44461,
         "state": "ready",
         "static": false,
         "url": "http://mcp-gateway.docker.internal/mcp"
@@ -3919,9 +3981,9 @@ Response 201 `application/json`:
 ```json
 {
   "agent": "shell",
-  "id": "a57c9c64-3246-483f-963e-a7edc4abad8e",
+  "id": "660c470a-ee28-4590-9079-ab3a739a23fb",
   "mcp": {
-    "port": 45215,
+    "port": 38723,
     "state": "ready",
     "static": false,
     "url": "http://mcp-gateway.docker.internal/mcp"
@@ -4001,7 +4063,7 @@ Response 200 `application/json`:
     }
   ],
   "agent": "shell",
-  "created_at": "2026-11-28T12:48:24+01:00",
+  "created_at": "2026-11-29T01:43:43+01:00",
   "effective_working_dir": "/tmp/docker-sandbox-audit-work/fixtures/mountdir",
   "host_mounts": [
     {
@@ -4021,14 +4083,14 @@ Response 200 `application/json`:
     },
     "… +1 more items"
   ],
-  "id": "ad9dce3f-753a-4010-8786-881b523c6eac",
+  "id": "caa37247-1d81-4db5-ac35-670539a5eb74",
   "labels": {
     "com.docker.container.etc-hosts": "disabled",
     "com.docker.container.fuse": "true",
     "com.docker.sandbox.agent": "shell",
     "com.docker.sandbox.agent-start-script": "sha256:dfb0220b00df4817e9fcd3281ce32c31732d2f19a3cca126ac25f8246184a04a",
     "com.docker.sandbox.createdVersion": "v0.54.1",
-    "com.docker.sandbox.kit-base-image": "sandbox-kit-assembled:7ed1ba819f4b
+    "com.docker.sandbox.kit-base-image": "sandbox-kit-assembled:f1f2bf639da5
 … (truncated)
 ```
 
@@ -4201,7 +4263,7 @@ Response 200 `application/json`:
 ```json
 {
   "exit_code": 0,
-  "id": "5f86ba6de1aea94968a9a76b8b5333378e4e97d7b6fc837ae1c10ea8d52213fe",
+  "id": "3f6e2d0e7aebc0c094e528854393748843c4e5199440126865c74f98b38f7a04",
   "running": false
 }
 ```
@@ -4218,6 +4280,14 @@ Response 404 `application/json`:
 
 Query: `h`, `w`
 
+Response 200 `application/json`:
+
+```json
+{
+  "message": "resize applied"
+}
+```
+
 Response 404 `application/json`:
 
 ```json
@@ -4231,7 +4301,7 @@ Response 409 `application/json`:
 ```json
 {
   "code": "exec_not_running",
-  "message": "exec \"dbd746cf86fa301ecddda4e201fe349272591714e5e8e3b61972c35aa2f21efe\" is no longer running"
+  "message": "exec \"f715445ee23124d6232a50b3585e2c0204dff997ac2b78d262bc9bc0c24dc8ae\" is no longer running"
 }
 ```
 
@@ -4401,7 +4471,7 @@ Response 200 `application/json`:
 
 ```json
 {
-  "port": 39305,
+  "port": 41831,
   "state": "ready",
   "static": false,
   "url": "http://mcp-gateway.docker.internal/mcp"
@@ -4663,7 +4733,7 @@ Response 201 `application/json`:
 
 ```json
 {
-  "image_id": "sha256:a83508f59a653ef03d9eac1a6baf3c823a3b27e17d9cd21d51af44ba622dbaa0",
+  "image_id": "sha256:de52e8646c10111c5b016d362c14b7a9bb6b0e075af80911547ef1efcff79034",
   "tag": "docker.io/library/audit-snap:v1"
 }
 ```
@@ -4738,7 +4808,7 @@ Response 200 `application/json`:
     }
   ],
   "agent": "shell",
-  "created_at": "2026-11-28T12:48:24+01:00",
+  "created_at": "2026-11-29T01:43:43+01:00",
   "effective_working_dir": "/tmp/docker-sandbox-audit-work/fixtures/mountdir",
   "host_mounts": [
     {
@@ -4758,14 +4828,14 @@ Response 200 `application/json`:
     },
     "… +1 more items"
   ],
-  "id": "ad9dce3f-753a-4010-8786-881b523c6eac",
+  "id": "caa37247-1d81-4db5-ac35-670539a5eb74",
   "labels": {
     "com.docker.container.etc-hosts": "disabled",
     "com.docker.container.fuse": "true",
     "com.docker.sandbox.agent": "shell",
     "com.docker.sandbox.agent-start-script": "sha256:dfb0220b00df4817e9fcd3281ce32c31732d2f19a3cca126ac25f8246184a04a",
     "com.docker.sandbox.createdVersion": "v0.54.1",
-    "com.docker.sandbox.kit-base-image": "sandbox-kit-assembled:7ed1ba819f4b
+    "com.docker.sandbox.kit-base-image": "sandbox-kit-assembled:f1f2bf639da5
 … (truncated)
 ```
 
@@ -4792,21 +4862,21 @@ Response 200 `application/json`:
 ```json
 {
   "agent": "shell",
-  "created_at": "2026-11-28T12:41:59+01:00",
+  "created_at": "2026-11-29T01:36:54+01:00",
   "effective_working_dir": "/home/agent/workspace",
   "host_mounts": [],
-  "id": "f8c82c2c-6701-4dbf-99c6-0ef000371e3f",
+  "id": "69daf326-2c01-4379-926c-d68ddff8c0a1",
   "labels": {
     "com.docker.container.etc-hosts": "disabled",
     "com.docker.container.fuse": "true",
     "com.docker.sandbox.agent": "shell",
     "com.docker.sandbox.agent-start-script": "sha256:dfb0220b00df4817e9fcd3281ce32c31732d2f19a3cca126ac25f8246184a04a",
     "com.docker.sandbox.createdVersion": "v0.54.1",
-    "com.docker.sandbox.kit-base-image": "sandbox-kit-assembled:7ed1ba819f4b7b6e",
-    "com.docker.sandbox.kit-base-template": "docker.io/sbx/shell@sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80",
-    "com.docker.sandbox.kit-lock": "{\"version\":1,\"kits\":[{\"reference\":\"docker.io/sbx/shell@sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80\",\"digest\":\"sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056…",
+    "com.docker.sandbox.kit-base-image": "sandbox-kit-assembled:f1f2bf639da5a346",
+    "com.docker.sandbox.kit-base-template": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+    "com.docker.sandbox.kit-lock": "{\"version\":1,\"kits\":[{\"reference\":\"docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150\",\"digest\":\"sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada376616079…",
     "com.docker.sandbox.kit-workspace-dir": "false",
-    "com.docker.sandbox.kits": "[\"docker.io/sbx/shell@sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80\"]",
+    "com.docker.sandbox.kits": "[\"docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150\"]",
     "com.docker.sandbox.mount-snapshot": "v1:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "com.docker.sandbox.name": "audit-a",
     "com.docker.sandbox.skillsReserved": "true",
@@ -4833,12 +4903,12 @@ Request `application/json`:
 
 ```json
 {
-  "docker_name_override": "audit-a-swap-a9171d2c",
+  "docker_name_override": "audit-a-swap-623ebaad",
   "kit_artifacts": [
     {
       "agentContext": "This is a plain shell sandbox on DHI: bash, git, apt, a Docker\nengine (compose/buildx) that sbx starts for you, curl, gh, jq,\nmake, and Python 3 with pip and uv. This kit ships no network\npolicy of it…",
       "kitHubPublication": {
-        "digest": "sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80",
+        "digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
         "repository": "sbx/shell"
       },
       "kitUsage": {
@@ -4863,9 +4933,9 @@ Request `application/json`:
         ],
         "schemaVersion": "3",
         "sourceURL": "https://github.com/docker-hardened-images/definitions",
-        "template": "docker.io/sbx/shell@sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80"
+        "template": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150"
       },
-      "storageSource": "docker.io/sbx/shell@sha256:5dd9f443d1089a2296d2c73b18998225d49efd7651732de39f22056c62548a80",
+      "storageSource": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
       "v3": {
   
 … (truncated)
@@ -4875,9 +4945,9 @@ Response 201 `application/json`:
 
 ```json
 {
-  "committed_image_id": "sha256:aee338c40b03d1ff4577afb4e56376a90e8c9a29bfcf688baf4e42d8239cfb5d",
-  "container_id": "565381d8df2e8b474c5ac0c728311128f2759d001f5aaf02213a41dcfca1b578",
-  "docker_name": "audit-a-swap-a9171d2c"
+  "committed_image_id": "sha256:bda01c3f3a2791570d1b89172587e3e7eb5cc5f7fa2c630a5ace16ba8105bea8",
+  "container_id": "f2d9034fb35e7ce482705f57ce4a837244b923f489b0df9af7771f5711ea97aa",
+  "docker_name": "audit-a-swap-623ebaad"
 }
 ```
 

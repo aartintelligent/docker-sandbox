@@ -182,7 +182,9 @@ impl CreateRequest {
     }
 
     /// Bind-mounts a further host directory or file, as
-    /// `sbx create AGENT PATH… DIR[:TARGET][:ro]` does.
+    /// `sbx create AGENT PATH… DIR[:TARGET][:ro]` does. The daemon refuses
+    /// further workspaces without a primary one ([`CreateRequest::with_workspace`]):
+    /// the creation answers `400 invalid_input` and makes nothing.
     ///
     /// ```
     /// use docker_sandbox::sandbox::{CreateRequest, Workspace};

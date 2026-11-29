@@ -142,7 +142,8 @@ pub(crate) struct RequestStep {
     /// and as `application/octet-stream` otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body_file: Option<String>,
-    /// Literal replacements applied to the body read from `body_file`.
+    /// Literal replacements applied to the body read from `body_file`, the
+    /// placeholders of their values substituted.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub replace: BTreeMap<String, String>,
     /// JSON pointer selecting the part of the JSON `body_file` that is sent,
@@ -658,7 +659,7 @@ impl StepRunner<'_> {
                 let mut bytes = std::fs::read(&file).with_context(|| format!("reading {file}"))?;
                 if let Ok(mut text) = String::from_utf8(bytes.clone()) {
                     for (from, to) in &step.replace {
-                        text = text.replace(from, to);
+                        text = text.replace(from, &self.placeholders.text(to));
                     }
                     bytes = text.into_bytes();
                 }

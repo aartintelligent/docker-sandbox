@@ -248,7 +248,8 @@ impl SandboxSpec {
         self
     }
 
-    /// Bind-mounts a further host directory or file.
+    /// Bind-mounts a further host directory or file, beside the workspace:
+    /// the daemon refuses further mounts without one.
     #[must_use]
     pub fn with_mount(mut self, mount: Workspace) -> Self {
         self.mounts.push(mount);
