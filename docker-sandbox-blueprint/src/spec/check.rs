@@ -74,7 +74,9 @@ impl SandboxSpec {
     /// - the variables of `keys`, of `env` and of the tokens of the servers
     ///   of the host names of variables, none set twice;
     /// - the token of a remote server set by a key or by `env`;
-    /// - every workspace and mount an absolute path;
+    /// - every workspace and mount an absolute path, and mounts only beside a
+    ///   workspace, as the daemon refuses further workspaces without a
+    ///   primary one;
     /// - every mixin one the forge takes.
     ///
     /// ```no_run
@@ -234,7 +236,8 @@ impl SandboxSpec {
         self.check_remote_tokens(&owners)
     }
 
-    /// Checks that the workspace and the mounts are absolute paths.
+    /// Checks that the workspace and the mounts are absolute paths, and that
+    /// mounts come with a workspace.
     fn check_paths(&self) -> Result<()> {
         let absolute = |field: &str, path: &str| {
             if Path::new(path).is_absolute() {
@@ -255,6 +258,15 @@ impl SandboxSpec {
             if let Some(target) = &mount.target {
                 absolute("mounts", target)?;
             }
+        }
+        // The daemon refuses further workspaces without a primary one (400
+        // invalid_input, the `agents` suite of the audit), and a primary
+        // workspace is read-write: the spec says so before anything is made.
+        if !self.mounts.is_empty() && self.workspace.is_none() {
+            return Err(invalid(
+                "mounts: further mounts need a workspace, as the daemon refuses them without a \
+                 primary one: give the spec a workspace, read-write",
+            ));
         }
         Ok(())
     }
@@ -375,6 +387,9 @@ mod tests {
         assert!(broken(&claude().with_mount(Workspace::new("docs"))).starts_with("mounts: "));
         let target = claude().with_mount(Workspace::new("/srv/docs").at("docs"));
         assert!(broken(&target).starts_with("mounts: "));
+        // A mount alone: the daemon would refuse it, the spec says so first.
+        let alone = claude().with_mount(Workspace::new("/srv/docs").read_only());
+        assert!(broken(&alone).starts_with("mounts: further mounts need a workspace"));
         claude()
             .with_cloned_workspace("/srv/repo")
             .with_mount(Workspace::new("/srv/docs").at("/docs"))
