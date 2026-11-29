@@ -140,7 +140,10 @@ A kit the forge does not cover, a local or Git base kit for instance, is
 compiled once by the `sbx` CLI (`KitCompiler` of `docker-sandbox-kit`) and
 launched from its package, `SandboxSpec::package(dir)`: as it is, or with the
 mixins, network rules and MCP servers of the spec composed after its kits,
-the mixins it was compiled with and their images kept.
+the mixins it was compiled with and their images kept. A package the program
+holds in memory, forged once with `KitForge::build` or taken from a cache, is
+the base kit of `spec.launch_package(&client, name, &keys, &package)`, for a
+spec that names none (`SandboxSpec::default()`), under the same rules.
 
 ```rust,no_run
 use docker_sandbox_blueprint::prelude::*;

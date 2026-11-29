@@ -108,7 +108,13 @@ impl SandboxSpec {
     /// kit and its arguments, the mixins of the program, then those of the
     /// network rules and of the MCP servers.
     pub(crate) fn kit(&self, client: &Client) -> Result<Kit> {
-        let prepared = self.prepare()?;
+        self.kit_from(client, None)
+    }
+
+    /// The kit of [`SandboxSpec::kit`], its base kit `given` when there is
+    /// one, in place of the one the spec names.
+    pub(crate) fn kit_from(&self, client: &Client, given: Option<&KitPackage>) -> Result<Kit> {
+        let prepared = self.prepare_from(given)?;
         let mut forge = match prepared.base {
             BaseKit::Agent(agent) => KitForge::agent(client.clone(), agent),
             BaseKit::Published(reference) => KitForge::new(client.clone()).with_base(reference),
@@ -144,8 +150,15 @@ impl SandboxSpec {
 
     /// Checks the rules of a launch that need no daemon, and reads or
     /// writes the mixins of the kit.
+    #[cfg(test)]
     pub(crate) fn prepare(&self) -> Result<Prepared<'_>> {
-        let base = self.base_kit()?;
+        self.prepare_from(None)
+    }
+
+    /// The checks of [`SandboxSpec::prepare`], the base kit `given` when
+    /// there is one.
+    fn prepare_from(&self, given: Option<&KitPackage>) -> Result<Prepared<'_>> {
+        let base = self.base_kit(given)?;
         self.check_paths()?;
         self.check_key_targets()?;
         self.check_variables()?;
@@ -168,13 +181,28 @@ impl SandboxSpec {
         Ok(Prepared { base, mixins })
     }
 
-    /// The base kit of the spec, named once, its package read.
-    fn base_kit(&self) -> Result<BaseKit<'_>> {
+    /// The base kit of the spec, named once, its package read, or the
+    /// package `given` at launch, for a spec that names none.
+    fn base_kit(&self, given: Option<&KitPackage>) -> Result<BaseKit<'_>> {
         let named = [
             self.agent.is_some(),
             self.base.is_some(),
             self.package.is_some(),
         ];
+        if let Some(package) = given {
+            if named.contains(&true) {
+                return Err(invalid(
+                    "package: the package given at launch is the base kit of the spec, which \
+                     names none: write the spec from SandboxSpec::default()",
+                ));
+            }
+            if !self.args.is_empty() {
+                return Err(invalid(
+                    "args: a compiled package keeps the arguments it was compiled with",
+                ));
+            }
+            return Ok(BaseKit::Package(package.clone()));
+        }
         match named.iter().filter(|named| **named).count() {
             0 => {
                 return Err(invalid(

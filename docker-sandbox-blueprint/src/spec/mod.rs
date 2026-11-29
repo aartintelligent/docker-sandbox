@@ -169,6 +169,23 @@ pub(crate) struct Resources {
     pub(crate) memory: Option<String>,
 }
 
+/// A spec that names no base kit: the one [`SandboxSpec::launch_package`]
+/// gives the package of the program. [`SandboxSpec::check`] and
+/// [`SandboxSpec::launch`] refuse it, as there is no kit to launch.
+///
+/// ```
+/// use docker_sandbox_blueprint::prelude::*;
+///
+/// let spec = SandboxSpec::default().with_workspace("/srv/project");
+/// assert_eq!(serde_json::to_value(&spec)?, serde_json::json!({ "workspace": { "mount": "/srv/project" } }));
+/// # Ok::<(), serde_json::Error>(())
+/// ```
+impl Default for SandboxSpec {
+    fn default() -> Self {
+        Self::empty()
+    }
+}
+
 impl SandboxSpec {
     /// A sandbox of the kit of `agent`, resolved as `sbx create <agent>`
     /// resolves it.
