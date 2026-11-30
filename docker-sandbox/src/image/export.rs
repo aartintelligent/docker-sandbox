@@ -6,14 +6,14 @@
 
 use std::fmt;
 use std::pin::Pin;
-use std::task::{Context, Poll, ready};
+use std::task::{Context, Poll};
 
 use bytes::Bytes;
 use futures_core::Stream;
-use http_body::Body;
 use hyper::body::Incoming;
 
-use crate::error::{Error, Result};
+use crate::error::Result;
+use crate::transport::BodyChunks;
 
 /// The tar archive of an image, chunk by chunk, returned by
 /// [`Images::export_stream`](super::Images::export_stream).
@@ -22,16 +22,16 @@ use crate::error::{Error, Result};
 /// that use no stream combinator library. A chunk may be empty. Dropping the
 /// stream closes the connection.
 pub struct ExportStream {
-    /// Operation the stream answers, used in errors.
-    operation: &'static str,
-    /// Response body.
-    body: Incoming,
+    /// The response body.
+    chunks: BodyChunks,
 }
 
 impl ExportStream {
     /// Reads the archive from `body`.
     pub(crate) fn new(operation: &'static str, body: Incoming) -> Self {
-        Self { operation, body }
+        Self {
+            chunks: BodyChunks::new(operation, body),
+        }
     }
 
     /// Waits for the next chunk of the archive. Returns `None` once the
@@ -45,24 +45,14 @@ impl Stream for ExportStream {
     type Item = Result<Bytes>;
 
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        let this = self.get_mut();
-        let item = match ready!(Pin::new(&mut this.body).poll_frame(cx)) {
-            // A trailers frame holds no data: it reads as an empty chunk.
-            Some(Ok(frame)) => Some(Ok(frame.into_data().unwrap_or_default())),
-            Some(Err(source)) => Some(Err(Error::Http {
-                operation: this.operation,
-                source,
-            })),
-            None => None,
-        };
-        Poll::Ready(item)
+        Pin::new(&mut self.get_mut().chunks).poll_next(cx)
     }
 }
 
 impl fmt::Debug for ExportStream {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ExportStream")
-            .field("operation", &self.operation)
+            .field("operation", &self.chunks.operation)
             .finish_non_exhaustive()
     }
 }

@@ -96,6 +96,48 @@ async fn images_are_exported_and_removed() {
 }
 
 #[tokio::test]
+async fn image_files_are_loaded_as_they_are_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let archive: Vec<u8> = (0..(700_u32 << 10)).map(|i| (i % 253) as u8).collect();
+    let path = dir.path().join("image.tar");
+    std::fs::write(&path, &archive).unwrap();
+    let daemon = FakeDaemon::builder()
+        .route(
+            "POST",
+            "/docker/images/load",
+            Reply::json(200, &json!({ "message": "image loaded" })),
+        )
+        .start();
+    let client = connect(&daemon).await;
+    let images = client.images();
+
+    images.load_file(&path).await.unwrap();
+    let load = daemon.request("POST", "/docker/images/load");
+    assert_eq!(load.headers["content-type"], "application/octet-stream");
+    assert_eq!(load.headers["transfer-encoding"], "chunked");
+    assert_eq!(load.body, archive);
+
+    // A missing file fails before the request, one that cannot be read
+    // (a directory opens, and fails to read) cuts it.
+    let missing = images.load_file(dir.path().join("absent.tar")).await;
+    assert!(matches!(missing, Err(Error::File { .. })), "{missing:?}");
+    let unreadable = images.load_file(dir.path()).await.unwrap_err();
+    assert!(
+        matches!(unreadable, Error::File { ref path, .. } if path == dir.path()),
+        "{unreadable}"
+    );
+    assert_eq!(
+        daemon
+            .requests()
+            .iter()
+            .filter(|r| r.path() == "/docker/images/load")
+            .count(),
+        1,
+        "neither got an answer"
+    );
+}
+
+#[tokio::test]
 async fn image_exports_are_streamed_chunk_by_chunk() {
     let archive = vec![7_u8; 256 << 10];
     let daemon = FakeDaemon::builder()

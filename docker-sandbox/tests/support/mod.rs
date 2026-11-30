@@ -457,18 +457,8 @@ async fn read_request(
         .map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_owned()))
         .collect();
 
-    let length: usize = headers
-        .get("content-length")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0);
-    let mut body = buffer[header_end..].to_vec();
-    while body.len() < length {
-        let n = stream.read(&mut chunk).await.ok()?;
-        if n == 0 {
-            break;
-        }
-        body.extend_from_slice(&chunk[..n]);
-    }
+    // A chunked body cut before its last chunk gets no answer.
+    let body = read_body(&mut stream, &headers, buffer[header_end..].to_vec()).await?;
 
     let path = target.split('?').next().unwrap_or_default().to_owned();
     let reply = find_route(routes, &method, &path).map_or_else(
@@ -534,6 +524,72 @@ async fn read_request(
         body,
         upgrade_input: Vec::new(),
     })
+}
+
+/// Reads the body of a request, `buffered` holding what followed its head:
+/// of the length its head announces, or chunked.
+async fn read_body(
+    stream: &mut UnixStream,
+    headers: &HashMap<String, String>,
+    mut buffered: Vec<u8>,
+) -> Option<Vec<u8>> {
+    let chunked = headers
+        .get("transfer-encoding")
+        .is_some_and(|v| v.eq_ignore_ascii_case("chunked"));
+    if chunked {
+        return read_chunked(stream, buffered).await;
+    }
+    let length: usize = headers
+        .get("content-length")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    let mut chunk = vec![0_u8; 8192];
+    while buffered.len() < length {
+        let n = stream.read(&mut chunk).await.ok()?;
+        if n == 0 {
+            break;
+        }
+        buffered.extend_from_slice(&chunk[..n]);
+    }
+    Some(buffered)
+}
+
+/// Reads a chunked request body, `buffered` holding what followed its head,
+/// and returns it decoded; `None` when the connection ends or breaks before
+/// its last chunk.
+async fn read_chunked(stream: &mut UnixStream, mut buffered: Vec<u8>) -> Option<Vec<u8>> {
+    let mut body = Vec::new();
+    // On the heap, as the futures of the fake daemon nest.
+    let mut chunk = vec![0_u8; 8192];
+    let mut start = 0;
+    loop {
+        let line_end = loop {
+            if let Some(at) = buffered[start..].windows(2).position(|w| w == b"\r\n") {
+                break start + at;
+            }
+            let n = stream.read(&mut chunk).await.ok()?;
+            if n == 0 {
+                return None;
+            }
+            buffered.extend_from_slice(&chunk[..n]);
+        };
+        let line = std::str::from_utf8(&buffered[start..line_end]).ok()?;
+        let size = usize::from_str_radix(line.split(';').next()?.trim(), 16).ok()?;
+        let data = line_end + 2;
+        // The data, then the line break that ends it.
+        while buffered.len() < data + size + 2 {
+            let n = stream.read(&mut chunk).await.ok()?;
+            if n == 0 {
+                return None;
+            }
+            buffered.extend_from_slice(&chunk[..n]);
+        }
+        if size == 0 {
+            return Some(body);
+        }
+        body.extend_from_slice(&buffered[data..data + size]);
+        start = data + size + 2;
+    }
 }
 
 /// The route of `method path`: an exact match, else a route whose `*`

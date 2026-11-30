@@ -3,23 +3,43 @@
 //! The daemon exchanges tar archives (`PUT` and `GET /sandbox/{name}/files`):
 //! it extracts an upload into an existing directory, as root, and answers a
 //! download with an archive whose entries are named after the last component
-//! of the requested path, as `docker cp` does. The helpers build and read
-//! those archives in memory, so they suit configuration files and source
-//! trees rather than very large data sets; host file access runs on the
-//! blocking thread pool.
+//! of the requested path, as `docker cp` does. Directories go as streams: the
+//! archive of a host directory is written while it is sent, chunked as the
+//! CLI sends it (`cp-to-a` of the audit), and a downloaded archive is
+//! extracted as it arrives, so that a transfer holds a few chunks in memory
+//! whatever its size. Single files and the archives given or returned as
+//! `Bytes` stay in memory. Host file access runs on the blocking thread pool.
 
-use std::io::Read;
+use std::fmt;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
+use std::task::{Context, Poll};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use bytes::Bytes;
+use futures_core::Stream;
 
 use super::Sandbox;
 use crate::error::{Error, Result};
-use crate::transport::{Request, TAR};
+use crate::transport::{BodyChunks, ChunkReader, ChunkStream, Request, TAR, joined, written};
 
 /// Mode of the files written by [`Sandbox::write_file`].
 const DEFAULT_FILE_MODE: u32 = 0o644;
+
+/// Operation of the file downloads, named in their errors.
+const DOWNLOAD: &str = "file download";
+
+/// A tar archive read from a sandbox chunk by chunk, returned by
+/// [`Sandbox::download_archive_stream`].
+///
+/// Implements [`Stream`]; the inherent [`ArchiveStream::next`] serves callers
+/// that use no stream combinator library. A chunk may be empty. Dropping the
+/// stream closes the connection.
+pub struct ArchiveStream {
+    /// The response body.
+    chunks: BodyChunks,
+}
 
 impl Sandbox {
     /// Extracts a tar archive into the existing directory `dir` of the sandbox
@@ -39,6 +59,35 @@ impl Sandbox {
         self.transport().unit(request).await
     }
 
+    /// Extracts a tar archive into the existing directory `dir` of the
+    /// sandbox, sending it chunk by chunk as `archive` yields it, for a
+    /// program that writes its archive while it is sent. Files are created as
+    /// root.
+    ///
+    /// An error of `archive` cuts the request, so that the daemon never takes
+    /// the chunks sent before it for the whole archive; the entries already
+    /// extracted may stay in the sandbox.
+    ///
+    /// # Errors
+    ///
+    /// As [`Sandbox::upload_archive`], and with [`Error::Http`] when
+    /// `archive` fails, its error as the source.
+    pub async fn upload_archive_stream<S>(&self, dir: &str, archive: S) -> Result<()>
+    where
+        S: Stream<Item = io::Result<Bytes>> + Send + 'static,
+    {
+        self.upload_chunks(dir, Box::pin(archive)).await
+    }
+
+    /// Sends the chunks `archive` to be extracted into `dir`.
+    async fn upload_chunks(&self, dir: &str, archive: ChunkStream) -> Result<()> {
+        let request = Request::put("file upload", self.path("files"))
+            .query("path", dir)
+            .stream(archive, TAR)
+            .long_running();
+        self.transport().unit(request).await
+    }
+
     /// Reads `path` of the sandbox as a tar archive
     /// (`GET /sandbox/{name}/files?path=…`). The entries are named after the
     /// last component of `path`.
@@ -48,11 +97,32 @@ impl Sandbox {
     /// Fails with a conflict [`Error::Api`] if the sandbox is stopped, and
     /// with a not-found one if the path does not exist.
     pub async fn download_archive(&self, path: &str) -> Result<Bytes> {
-        let request = Request::get("file download", self.path("files"))
+        self.transport().bytes(self.download_request(path)).await
+    }
+
+    /// Reads `path` of the sandbox as a tar archive, chunk by chunk as the
+    /// daemon sends it (`GET /sandbox/{name}/files?path=…`). The entries are
+    /// named after the last component of `path`. The long-operation timeout
+    /// of the client covers the head of the answer; the archive is then read
+    /// for as long as it lasts.
+    ///
+    /// # Errors
+    ///
+    /// As [`Sandbox::download_archive`]; a connection that breaks while the
+    /// archive is read is an [`Error::Http`] of the stream.
+    pub async fn download_archive_stream(&self, path: &str) -> Result<ArchiveStream> {
+        let body = self.transport().stream(self.download_request(path)).await?;
+        Ok(ArchiveStream {
+            chunks: BodyChunks::new(DOWNLOAD, body),
+        })
+    }
+
+    /// The request reading `path` as a tar archive.
+    fn download_request(&self, path: &str) -> Request {
+        Request::get(DOWNLOAD, self.path("files"))
             .query("path", path)
             .accept(TAR)
-            .long_running();
-        self.transport().bytes(request).await
+            .long_running()
     }
 
     /// Writes `contents` to the file at the absolute `path` of the sandbox,
@@ -104,39 +174,100 @@ impl Sandbox {
     pub async fn read_file(&self, path: &str) -> Result<Bytes> {
         let archive = self.download_archive(path).await?;
         root_file(&archive)?.ok_or_else(|| Error::Archive {
-            operation: "file download",
+            operation: DOWNLOAD,
             message: format!("{path} is not a regular file"),
         })
     }
 
     /// Copies the host directory `host_dir` into the existing directory `dir`
     /// of the sandbox: `upload_dir("./src", "/work")` creates `/work/src`.
-    /// Symbolic links are copied as links.
+    /// Symbolic links are copied as links. The archive is written while it
+    /// is sent, a few chunks at a time.
     ///
     /// # Errors
     ///
     /// Fails with [`Error::File`] if `host_dir` cannot be read, and with the
-    /// daemon error if the sandbox is not running or `dir` does not exist.
+    /// daemon error if the sandbox is not running or `dir` does not exist. A
+    /// file that cannot be read halfway cuts the upload; the entries already
+    /// extracted may stay in the sandbox.
     pub async fn upload_dir(&self, host_dir: impl AsRef<Path>, dir: &str) -> Result<()> {
         let host_dir = host_dir.as_ref().to_owned();
-        let archive = blocking(move || directory_archive(&host_dir)).await?;
-        self.upload_archive(dir, archive).await
+        let root = host_dir.clone();
+        let (canonical, name) = blocking(move || archive_root(&root)).await?;
+        let (archive, task) = written(move |writer| {
+            let mut builder = tar::Builder::new(writer);
+            builder.follow_symlinks(false);
+            builder.append_dir_all(name, &canonical)?;
+            builder.into_inner().map(drop)
+        });
+        let sent = self.upload_chunks(dir, archive).await;
+        // A host file that cannot be read cut the request: its error says
+        // more than the cut connection.
+        joined(task, &host_dir).await?;
+        sent
     }
 
     /// Copies the directory or file at `path` of the sandbox into the host
     /// directory `host_dir`, created when missing:
     /// `download_dir("/work/out", "./results")` creates `./results/out`.
     ///
-    /// Entries that would land outside `host_dir` are skipped.
+    /// Entries that would land outside `host_dir` are skipped. The archive
+    /// is extracted as it arrives, a few chunks at a time.
     ///
     /// # Errors
     ///
-    /// Fails with [`Error::File`] if `host_dir` cannot be written, and with the
-    /// daemon error if the sandbox is not running or the path does not exist.
+    /// Fails with [`Error::File`] if `host_dir` cannot be written, with the
+    /// daemon error if the sandbox is not running or the path does not exist,
+    /// and with the [`Error::Http`] of the stream if the connection breaks; the
+    /// entries already extracted then stay in `host_dir`.
     pub async fn download_dir(&self, path: &str, host_dir: impl AsRef<Path>) -> Result<()> {
-        let archive = self.download_archive(path).await?;
+        let mut archive = self.download_archive_stream(path).await?;
         let host_dir = host_dir.as_ref().to_owned();
-        blocking(move || unpack(&archive, &host_dir)).await
+        let (sender, reader) = ChunkReader::channel();
+        let target = host_dir.clone();
+        let task = tokio::task::spawn_blocking(move || unpack(reader, &target));
+        let mut broken = None;
+        while let Some(chunk) = archive.next().await {
+            let chunk = match chunk {
+                Ok(chunk) => Ok(chunk),
+                Err(error) => {
+                    broken = Some(error);
+                    Err(io::Error::other("the archive was cut"))
+                }
+            };
+            let last = chunk.is_err();
+            // A refused chunk means the extraction failed: its error says why.
+            if sender.send(chunk).await.is_err() || last {
+                break;
+            }
+        }
+        drop(sender);
+        let unpacked = joined(task, &host_dir).await;
+        broken.map_or(unpacked, Err)
+    }
+}
+
+impl ArchiveStream {
+    /// Waits for the next chunk of the archive. Returns `None` once the
+    /// archive has ended.
+    pub async fn next(&mut self) -> Option<Result<Bytes>> {
+        std::future::poll_fn(|cx| Pin::new(&mut *self).poll_next(cx)).await
+    }
+}
+
+impl Stream for ArchiveStream {
+    type Item = Result<Bytes>;
+
+    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        Pin::new(&mut self.get_mut().chunks).poll_next(cx)
+    }
+}
+
+impl fmt::Debug for ArchiveStream {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ArchiveStream")
+            .field("operation", &self.chunks.operation)
+            .finish_non_exhaustive()
     }
 }
 
@@ -177,8 +308,8 @@ fn single_file_archive(name: &str, contents: &[u8], mode: u32) -> Result<Bytes> 
 
 /// Contents of the root entry of `archive` when it is a regular file.
 fn root_file(archive: &[u8]) -> Result<Option<Bytes>> {
-    let unreadable = |e: std::io::Error| Error::Archive {
-        operation: "file download",
+    let unreadable = |e: io::Error| Error::Archive {
+        operation: DOWNLOAD,
         message: format!("unreadable archive: {e}"),
     };
     let mut archive = tar::Archive::new(archive);
@@ -194,35 +325,24 @@ fn root_file(archive: &[u8]) -> Result<Option<Bytes>> {
     Ok(Some(Bytes::from(contents)))
 }
 
-/// A tar archive of `host_dir`, its entries named after its last component.
-fn directory_archive(host_dir: &Path) -> Result<Bytes> {
-    let file_error = |source| Error::File {
+/// The real path of `host_dir` and the name its entries take in its
+/// archive, its last component.
+fn archive_root(host_dir: &Path) -> Result<(PathBuf, PathBuf)> {
+    let canonical = host_dir.canonicalize().map_err(|source| Error::File {
         path: host_dir.to_owned(),
         source,
-    };
-    let canonical = host_dir.canonicalize().map_err(file_error)?;
-    let name = canonical.file_name().ok_or_else(|| {
+    })?;
+    let name = canonical.file_name().map(PathBuf::from).ok_or_else(|| {
         Error::InvalidRequest(format!("{} has no directory name", host_dir.display()))
     })?;
-    let mut builder = tar::Builder::new(Vec::new());
-    builder.follow_symlinks(false);
-    builder
-        .append_dir_all(name, &canonical)
-        .and_then(|()| builder.into_inner())
-        .map(Bytes::from)
-        .map_err(file_error)
+    Ok((canonical, name))
 }
 
-/// Extracts `archive` into `host_dir`, created when missing.
-fn unpack(archive: &[u8], host_dir: &Path) -> Result<()> {
-    let file_error = |source| Error::File {
-        path: host_dir.to_owned(),
-        source,
-    };
-    std::fs::create_dir_all(host_dir).map_err(file_error)?;
-    tar::Archive::new(archive)
-        .unpack(host_dir)
-        .map_err(file_error)
+/// Extracts the archive `archive` reads into `host_dir`, created when
+/// missing.
+fn unpack(archive: impl Read, host_dir: &Path) -> io::Result<()> {
+    std::fs::create_dir_all(host_dir)?;
+    tar::Archive::new(archive).unpack(host_dir)
 }
 
 /// Runs blocking host file access on the blocking thread pool.
@@ -235,7 +355,7 @@ where
         .await
         .map_err(|e| Error::File {
             path: PathBuf::new(),
-            source: std::io::Error::other(e),
+            source: io::Error::other(e),
         })?
 }
 
@@ -278,9 +398,13 @@ mod tests {
         std::fs::create_dir_all(tree.join("nested")).unwrap();
         std::fs::write(tree.join("nested/a.txt"), "a").unwrap();
 
-        let archive = directory_archive(&tree).unwrap();
+        let (canonical, name) = archive_root(&tree.join("nested/..")).unwrap();
+        assert_eq!(name, Path::new("src"));
+        let mut builder = tar::Builder::new(Vec::new());
+        builder.append_dir_all(&name, &canonical).unwrap();
+        let archive = builder.into_inner().unwrap();
         let target = tempfile::tempdir().unwrap();
-        unpack(&archive, &target.path().join("out")).unwrap();
+        unpack(&archive[..], &target.path().join("out")).unwrap();
         assert_eq!(
             std::fs::read_to_string(target.path().join("out/src/nested/a.txt")).unwrap(),
             "a"
@@ -317,21 +441,22 @@ mod tests {
     #[test]
     fn the_root_directory_has_no_name_to_archive_under() {
         assert!(matches!(
-            directory_archive(Path::new("/")),
+            archive_root(Path::new("/")),
             Err(Error::InvalidRequest(_))
+        ));
+        assert!(matches!(
+            archive_root(Path::new("/nonexistent/docker-sandbox")),
+            Err(Error::File { .. })
         ));
     }
 
     #[test]
-    fn unpacking_below_a_file_is_a_file_error() {
+    fn unpacking_below_a_file_fails() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("file");
         std::fs::write(&file, "").unwrap();
         let archive = single_file_archive("a.txt", b"a", 0o644).unwrap();
-        assert!(matches!(
-            unpack(&archive, &file.join("out")),
-            Err(Error::File { ref path, .. }) if *path == file.join("out")
-        ));
+        assert!(unpack(&archive[..], &file.join("out")).is_err());
     }
 
     #[tokio::test]
