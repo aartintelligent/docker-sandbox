@@ -91,7 +91,9 @@ impl Client {
 
     /// The tasks this client runs to their end whatever their callers do:
     /// creations given up, and the cleanups of the crates built on this one.
-    /// A program waits for them before it exits ([`Background::wait`]).
+    /// A program waits for them before it exits ([`Background::wait`]). They
+    /// are counted with those of the other clients given the same
+    /// [`Background`] ([`ClientBuilder::with_background`]).
     #[must_use]
     pub fn background(&self) -> &Background {
         &self.inner.background

@@ -16,7 +16,10 @@ use tokio::sync::watch;
 /// The tasks of a [`Client`](crate::Client) still under way: operations that
 /// go on to their end once their callers gave them up, and remove what they
 /// made. Obtained with [`Client::background`](crate::Client::background),
-/// shared by the clones of the client.
+/// shared by the clones of the client; made with [`Background::new`] and
+/// given to several clients with
+/// [`ClientBuilder::with_background`](crate::ClientBuilder::with_background),
+/// shared by them all.
 ///
 /// A program waits for them before it exits, as a runtime that ends drops
 /// them halfway: a creation cut short leaves the network rules of its kits,
@@ -48,8 +51,10 @@ struct Pending {
 }
 
 impl Background {
-    /// No task under way.
-    pub(crate) fn new() -> Self {
+    /// No task under way: one to share between clients
+    /// ([`ClientBuilder::with_background`](crate::ClientBuilder::with_background)).
+    #[must_use]
+    pub fn new() -> Self {
         Self {
             pending: Arc::new(watch::channel(0).0),
         }
@@ -91,6 +96,13 @@ impl Background {
         let mut pending = self.pending.subscribe();
         // The sender lives as long as `self`: the wait cannot fail.
         let _ = pending.wait_for(|count| *count == 0).await;
+    }
+}
+
+impl Default for Background {
+    /// No task under way, as [`Background::new`].
+    fn default() -> Self {
+        Self::new()
     }
 }
 

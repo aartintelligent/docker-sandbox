@@ -44,6 +44,9 @@ pub struct ClientBuilder {
     long_timeout: Duration,
     /// Behavior outside [`SUPPORTED_API`](crate::SUPPORTED_API).
     version_policy: VersionPolicy,
+    /// The tasks of the client, shared with other clients, instead of a
+    /// [`Background`] of its own.
+    background: Option<Background>,
 }
 
 impl Default for ClientBuilder {
@@ -55,6 +58,7 @@ impl Default for ClientBuilder {
             timeout: DEFAULT_TIMEOUT,
             long_timeout: DEFAULT_LONG_TIMEOUT,
             version_policy: VersionPolicy::Strict,
+            background: None,
         }
     }
 }
@@ -89,6 +93,34 @@ impl ClientBuilder {
         self
     }
 
+    /// Counts the tasks of the client in `background`, shared with other
+    /// clients, instead of a [`Background`] of its own: a program that
+    /// connects many times then waits once for the tasks of every client
+    /// before it exits.
+    ///
+    /// ```no_run
+    /// use std::time::Duration;
+    /// use docker_sandbox::{Background, Client};
+    ///
+    /// # async fn run() -> docker_sandbox::Result<()> {
+    /// let background = Background::new();
+    /// for _ in 0..3 {
+    ///     let client = Client::builder()
+    ///         .with_background(background.clone())
+    ///         .connect()
+    ///         .await?;
+    ///     # let _ = client;
+    /// }
+    /// // Before the program exits: the cleanups of the three clients.
+    /// let _ = tokio::time::timeout(Duration::from_secs(10), background.wait()).await;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn with_background(mut self, background: Background) -> Self {
+        self.background = Some(background);
+        self
+    }
+
     /// Connects to the daemon and checks its API version.
     ///
     /// # Errors
@@ -112,7 +144,7 @@ impl ClientBuilder {
             inner: Arc::new(Inner {
                 transport,
                 health,
-                background: Background::new(),
+                background: self.background.unwrap_or_default(),
             }),
         })
     }
