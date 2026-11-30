@@ -2,9 +2,10 @@
 //! of the kit.
 //!
 //! The rules become a generated `network-policy@1` mixin, whose rules the
-//! daemon creates with the sandbox and removes with it. They are rules of
-//! the running sandbox (`runtime`): whether they cover its install commands
-//! is not measured. Every host is a [`HostPattern`]: the
+//! daemon creates with the sandbox and removes with it. Rules of the running
+//! sandbox (`runtime`), they apply from its creation on, the install commands
+//! of every kit of the sandbox included (the `network` suite of the audit).
+//! Every host is a [`HostPattern`]: the
 //! daemon stores `https://host` or `host/path` and never applies them. A
 //! refusal wins over any allowance (the `network` suite of the audit), so a
 //! refusal that covers the host of a key or of an MCP server of the spec is
@@ -99,8 +100,8 @@ impl SandboxSpec {
     }
 
     /// The mixin of the network rules of the spec, if it names any. Its
-    /// rules are created with the sandbox and go with it; whether they cover
-    /// the install commands is not measured.
+    /// rules apply from the creation of the sandbox, the install commands of
+    /// every kit included, and go with it.
     pub(crate) fn network_mixin(&self) -> Result<Option<Mixin>> {
         // The HTTP rules are applied by the launch, not by the mixin.
         if self.network.allow.is_empty() && self.network.deny.is_empty() {

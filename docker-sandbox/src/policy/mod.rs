@@ -122,7 +122,8 @@ impl Policy {
         self.client.transport().json(request).await
     }
 
-    /// Hosts the sandboxes reached or were refused (`GET /policy/network/log`).
+    /// Hosts the sandboxes reached or were refused (`GET /policy/network/log`),
+    /// removed sandboxes included: the daemon keeps their activity.
     ///
     /// # Errors
     ///

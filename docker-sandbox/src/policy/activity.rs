@@ -105,7 +105,10 @@ pub struct NetworkLog {
 }
 
 impl NetworkLog {
-    /// Allowed and blocked activity of the sandbox named `name`.
+    /// Allowed and blocked activity of the sandbox named `name`. The daemon
+    /// keeps the activity of a sandbox once it is removed, by name: this
+    /// includes that of the sandboxes of that name before it, whose counts
+    /// it continues.
     #[must_use]
     pub fn for_sandbox(&self, name: &str) -> Self {
         let keep = |hosts: &[HostActivity]| {

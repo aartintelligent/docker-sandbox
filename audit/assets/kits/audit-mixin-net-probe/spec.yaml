@@ -1,0 +1,31 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Audit mixin network probe
+description: Test mixin of the docker-sbx audit, whose install and startup commands request dummy hosts and record the answers of the proxy.
+version: "0.1.0"
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - command: |
+            {
+              if [ -n "${HTTP_PROXY:-}${http_proxy:-}${HTTPS_PROXY:-}${https_proxy:-}" ]; then echo "proxy=set"; else echo "proxy=unset"; fi
+              for h in audit-net-probe-denied.example.invalid audit-net-probe-http.example.invalid audit-net-probe-other.example.invalid; do
+                printf '%s %s\n' "$h" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://$h/path/x")"
+              done
+            } > /home/agent/audit-net-probe-install.part 2>&1
+            mv /home/agent/audit-net-probe-install.part /home/agent/audit-net-probe-install.txt
+          user: agent
+          description: Records the answers of the proxy to dummy hosts at install time
+      startup:
+        - command: |
+            {
+              if [ -n "${HTTP_PROXY:-}${http_proxy:-}${HTTPS_PROXY:-}${https_proxy:-}" ]; then echo "proxy=set"; else echo "proxy=unset"; fi
+              for h in audit-net-probe-denied.example.invalid audit-net-probe-http.example.invalid audit-net-probe-other.example.invalid; do
+                printf '%s %s\n' "$h" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://$h/path/x")"
+              done
+            } > /tmp/audit-net-probe-startup.part 2>&1
+            mv /tmp/audit-net-probe-startup.part /tmp/audit-net-probe-startup.txt
+          user: agent
+          description: Records the answers of the proxy to dummy hosts at each start

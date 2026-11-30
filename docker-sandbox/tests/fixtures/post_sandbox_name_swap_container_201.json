@@ -1,12 +1,12 @@
 {
   "method": "POST",
   "request": {
-    "docker_name_override": "audit-a-swap-623ebaad",
+    "docker_name_override": "audit-a-swap-2a6f14b5",
     "kit_artifacts": [
       {
         "agentContext": "This is a plain shell sandbox on DHI: bash, git, apt, a Docker\nengine (compose/buildx) that sbx starts for you, curl, gh, jq,\nmake, and Python 3 with pip and uv. This kit ships no network\npolicy of its own: outbound access, including the apt sources\n(deb.debian.org, dhi.io), is whatever the sandbox policy and\ncomposed kits allow. Install more with apt where that permits;\ncomposed kits list their own capabilities below.\n",
         "kitHubPublication": {
-          "digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+          "digest": "sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
           "repository": "sbx/shell"
         },
         "kitUsage": {
@@ -32,9 +32,9 @@
           ],
           "schemaVersion": "3",
           "sourceURL": "https://github.com/docker-hardened-images/definitions",
-          "template": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150"
+          "template": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0"
         },
-        "storageSource": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+        "storageSource": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
         "v3": {
           "author": "Docker, Inc. https://docker.com",
           "capabilities": [
@@ -295,7 +295,7 @@
           "sourceUrl": "https://github.com/docker-hardened-images/definitions",
           "version": "1.1.0"
         },
-        "v3Digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+        "v3Digest": "sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
         "v3Effective": {
           "author": "Docker, Inc. https://docker.com",
           "capabilities": [
@@ -554,12 +554,12 @@
           "exec \"$@\"",
           "bash"
         ],
-        "v3Reference": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+        "v3Reference": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
         "v3Selection": {
           "capabilities": [
             {
               "source": {
-                "kit": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                "kit": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                 "path": "capabilities[0]"
               },
               "type": "com.docker.sandbox/sbx@1"
@@ -571,7 +571,7 @@
               },
               "optional": true,
               "source": {
-                "kit": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                "kit": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                 "path": "capabilities[2]"
               },
               "type": "com.docker.sandbox/agent-context@2"
@@ -586,7 +586,7 @@
               ],
               "memberSources": [
                 {
-                  "kit": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                  "kit": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                   "path": "capabilities[0]"
                 }
               ],
@@ -595,7 +595,7 @@
               ],
               "path": "capabilities[0]",
               "source": {
-                "kit": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                "kit": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                 "path": "capabilities[0]"
               }
             },
@@ -607,7 +607,7 @@
               ],
               "memberSources": [
                 {
-                  "kit": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                  "kit": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                   "path": "capabilities[2]"
                 }
               ],
@@ -616,7 +616,7 @@
               ],
               "path": "capabilities[2]",
               "source": {
-                "kit": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                "kit": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                 "path": "capabilities[2]"
               }
             }
@@ -631,7 +631,7 @@
               ],
               "memberSources": [
                 {
-                  "kit": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                  "kit": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                   "path": "capabilities[1]"
                 }
               ],
@@ -643,7 +643,7 @@
                 "capabilities[1]"
               ],
               "source": {
-                "kit": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                "kit": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                 "path": "capabilities[1]"
               }
             }
@@ -766,14 +766,14 @@
       }
     ],
     "kit_refs": [
-      "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+      "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
       "/tmp/docker-sandbox-audit-work/kits/audit-mixin-v3"
     ]
   },
   "response": {
-    "committed_image_id": "sha256:bda01c3f3a2791570d1b89172587e3e7eb5cc5f7fa2c630a5ace16ba8105bea8",
-    "container_id": "f2d9034fb35e7ce482705f57ce4a837244b923f489b0df9af7771f5711ea97aa",
-    "docker_name": "audit-a-swap-623ebaad"
+    "committed_image_id": "sha256:44171e77009e543ee313cf202b6313458e55edac78a4b962706141337fdf1e42",
+    "container_id": "b9045a4b25548bd5905bdf79be6d077d7ae7d0da92bb0ed01b0439757c0e4323",
+    "docker_name": "audit-a-swap-2a6f14b5"
   },
   "route": "/sandbox/{name}/swap-container",
   "status": 201

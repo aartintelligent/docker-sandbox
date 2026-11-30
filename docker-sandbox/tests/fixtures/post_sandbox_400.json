@@ -8,7 +8,7 @@
       {
         "agentContext": "This is a plain shell sandbox on DHI: bash, git, apt, a Docker\nengine (compose/buildx) that sbx starts for you, curl, gh, jq,\nmake, and Python 3 with pip and uv. This kit ships no network\npolicy of its own: outbound access, including the apt sources\n(deb.debian.org, dhi.io), is whatever the sandbox policy and\ncomposed kits allow. Install more with apt where that permits;\ncomposed kits list their own capabilities below.\n",
         "kitHubPublication": {
-          "digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+          "digest": "sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
           "repository": "sbx/shell"
         },
         "kitUsage": {
@@ -34,7 +34,7 @@
           ],
           "schemaVersion": "3",
           "sourceURL": "https://github.com/docker-hardened-images/definitions",
-          "template": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150"
+          "template": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0"
         },
         "storageSource": "oci://docker.io/sbx/shell:latest",
         "v3": {
@@ -297,7 +297,7 @@
           "sourceUrl": "https://github.com/docker-hardened-images/definitions",
           "version": "1.1.0"
         },
-        "v3Digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+        "v3Digest": "sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
         "v3Effective": {
           "author": "Docker, Inc. https://docker.com",
           "capabilities": [
@@ -556,7 +556,7 @@
           "exec \"$@\"",
           "bash"
         ],
-        "v3Reference": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+        "v3Reference": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
         "v3Selection": {
           "capabilities": [
             {
@@ -654,7 +654,7 @@
       }
     ],
     "kits": [
-      "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150"
+      "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0"
     ],
     "name": "audit-p",
     "profile": "zz-audit-none",

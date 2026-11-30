@@ -1,0 +1,12 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Audit mixin network deny probe
+description: Test mixin of the docker-sbx audit, denies at run time the dummy host the network probe mixin requests.
+version: "0.1.0"
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        deny:
+          - audit-net-probe-denied.example.invalid

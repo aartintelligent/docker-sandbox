@@ -1,15 +1,28 @@
 {
   "method": "POST",
   "request": {
+    "additional_workspaces": [
+      {
+        "dir": "/tmp/docker-sandbox-audit-work/fixtures/docs",
+        "read_only": true
+      },
+      {
+        "dir": "/tmp/docker-sandbox-audit-work/fixtures/data",
+        "target": "/workspace/data"
+      },
+      {
+        "dir": "/tmp/docker-sandbox-audit-work/fixtures/mountdir/hello.txt",
+        "read_only": true
+      }
+    ],
     "agent": "shell",
     "bindings_path": "/home/user/.config/sbx/credentials.yaml",
-    "clone": true,
     "enable_virtiofs_cache": true,
     "kit_artifacts": [
       {
         "agentContext": "This is a plain shell sandbox on DHI: bash, git, apt, a Docker\nengine (compose/buildx) that sbx starts for you, curl, gh, jq,\nmake, and Python 3 with pip and uv. This kit ships no network\npolicy of its own: outbound access, including the apt sources\n(deb.debian.org, dhi.io), is whatever the sandbox policy and\ncomposed kits allow. Install more with apt where that permits;\ncomposed kits list their own capabilities below.\n",
         "kitHubPublication": {
-          "digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+          "digest": "sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
           "repository": "sbx/shell"
         },
         "kitUsage": {
@@ -35,7 +48,7 @@
           ],
           "schemaVersion": "3",
           "sourceURL": "https://github.com/docker-hardened-images/definitions",
-          "template": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150"
+          "template": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0"
         },
         "storageSource": "oci://docker.io/sbx/shell:latest",
         "v3": {
@@ -298,7 +311,7 @@
           "sourceUrl": "https://github.com/docker-hardened-images/definitions",
           "version": "1.1.0"
         },
-        "v3Digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+        "v3Digest": "sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
         "v3Effective": {
           "author": "Docker, Inc. https://docker.com",
           "capabilities": [
@@ -557,7 +570,7 @@
           "exec \"$@\"",
           "bash"
         ],
-        "v3Reference": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+        "v3Reference": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
         "v3Selection": {
           "capabilities": [
             {
@@ -655,12 +668,12 @@
       }
     ],
     "kits": [
-      "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150"
+      "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0"
     ],
-    "name": "audit-c",
+    "name": "audit-w",
     "pull_policy": "missing",
     "ssh_agent_socket_path": "/run/user/1000/gcr/ssh",
-    "workspace": "/tmp/docker-sandbox-audit-work/repo"
+    "workspace": "/tmp/docker-sandbox-audit-work/fixtures/mountdir"
   },
   "response": {
     "ndjson": [
@@ -670,16 +683,16 @@
       {
         "result": {
           "agent": "shell",
-          "id": "07c5434c-88f9-4356-9092-48eab801ce71",
+          "id": "b6b370d3-dbe3-4537-8b06-ec94ba4ee3dc",
           "mcp": {
-            "port": 44461,
+            "port": 33621,
             "state": "ready",
             "static": false,
             "url": "http://mcp-gateway.docker.internal/mcp"
           },
-          "name": "audit-c",
+          "name": "audit-w",
           "status": "running",
-          "workspace": "/tmp/docker-sandbox-audit-work/repo"
+          "workspace": "/tmp/docker-sandbox-audit-work/fixtures/mountdir"
         }
       }
     ]

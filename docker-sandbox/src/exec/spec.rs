@@ -38,7 +38,8 @@ pub struct ExecSpec {
     pub env: BTreeMap<String, String>,
     /// Client-side deadline of the execution. Defaults to the long-operation
     /// timeout of the client. Not sent to the daemon: the process keeps
-    /// running in the sandbox when the deadline expires.
+    /// running in the sandbox when the deadline expires, as it does when the
+    /// connection of any execution closes. No route stops a process.
     #[serde(skip)]
     pub timeout: Option<Duration>,
 }

@@ -404,22 +404,22 @@
             "content": {
               "application/json": {
                 "example": {
-                  "daemon_uptime_seconds": 347067.316727685,
+                  "daemon_uptime_seconds": 460336.61050313,
                   "daemon_version": "v0.54.1",
                   "docker": {
                     "containers": [
                       {
-                        "created": "2026-11-29T00:43:43Z",
-                        "id": "083812d9694304325f0f6e98b365a78d7323d6f702009d695b6d9cd2f463297a",
+                        "created": "2026-11-30T08:11:32Z",
+                        "id": "0c015a10c11371b0e79d5d72c807a6b3b7dac04421c0824ae838e5be5ce4cf6a",
                         "name": "audit-w",
                         "tracked": true
                       }
                     ],
                     "networks": [
                       {
-                        "created": "2026-11-29T00:43:43.08139547Z",
+                        "created": "2026-11-30T08:11:32.325246512Z",
                         "driver": "gvisor",
-                        "id": "55b37d22c17ec7787d1fbaca38235ab1723737e151843713530a63aedcb5fc88",
+                        "id": "9a8f98062fdd1158484483281f669ffbdacf96ca7f9df10f5d899f0b9d764d4e",
                         "name": "audit-w",
                         "sandbox_managed": true
                       }
@@ -449,11 +449,11 @@
                       "agent_name": "shell",
                       "custom_secrets": [],
                       "has_proxy_state": true,
-                      "id": "caa37247-1d81-4db5-ac35-670539a5eb74",
-                      "image": "sandbox-kit-assembled:f1f2bf639da5a346",
-                      "image_digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                      "id": "b6b370d3-dbe3-4537-8b06-ec94ba4ee3dc",
+                      "image": "sandbox-kit-assembled:e572ea99f7914241",
+                      "image_digest": "sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                       "kits": [
-                        "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150"
+                        "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0"
                       ],
                       "mcp_gateway_present": true,
                       "name": "audit-w",
@@ -486,7 +486,7 @@
                     "oauth_token_managers": [
                       {
                         "expired": false,
-                        "expires_at": "2026-11-29T07:36:34Z",
+                        "expires_at": "2026-11-30T12:46:22Z",
                         "has_access_token": true,
                         "has_client_id": false,
                         "has_client_secret": false,
@@ -870,11 +870,11 @@
               "application/json": {
                 "example": {
                   "disk": {
-                    "free_bytes": 234224009216,
+                    "free_bytes": 217568284672,
                     "total_bytes": 982240026624
                   },
                   "info": {
-                    "CapturedAt": "2026-11-29T00:36:44.651702808Z",
+                    "CapturedAt": "2026-11-30T08:04:03.744626379Z",
                     "ContainerdConfig": {
                       "DisabledPlugins": [
                         "io.containerd.server.v1.grpc",
@@ -1043,15 +1043,15 @@
                     },
                     "GoRuntime": "go1.27.4",
                     "Goroutines": [
-                      "goroutine 5402954 [running]:\ngithub.com/docker/docker-next/pkg/diag.captureGoroutines(0xb3cf628)\n\tgithub.com/docker/docker-next@v0.81.0/pkg/diag/goroutines.go:43 +0x75\ngithub.com/docker/docker-next/pk…",
-                      "goroutine 1 [chan receive, 5777 minutes, locked to thread]:\ngithub.com/docker/sandboxes/sandboxd.Run({0xb38e768, 0xbfc3460}, {{0x24ffe004e410, 0x4d}, {0x504180b, 0x4}, {0x0, 0x0}, {0x0, 0x0}, ...})\n\tg…",
-                      "goroutine 72 [syscall, 5777 minutes]:\nos/signal.signal_recv()\n\truntime/sigqueue.go:152 +0x98\nos/signal.loop()\n\tos/signal/signal_unix.go:23 +0x13\ncreated by os/signal.Notify.func2.1 in goroutine 1\n\tos/…",
-                      "… +283 more items"
+                      "goroutine 7059513 [running]:\ngithub.com/docker/docker-next/pkg/diag.captureGoroutines(0xb3cf628)\n\tgithub.com/docker/docker-next@v0.81.0/pkg/diag/goroutines.go:43 +0x75\ngithub.com/docker/docker-next/pk…",
+                      "goroutine 1 [chan receive, 7664 minutes, locked to thread]:\ngithub.com/docker/sandboxes/sandboxd.Run({0xb38e768, 0xbfc3460}, {{0x24ffe004e410, 0x4d}, {0x504180b, 0x4}, {0x0, 0x0}, {0x0, 0x0}, ...})\n\tg…",
+                      "goroutine 72 [syscall, 7664 minutes]:\nos/signal.signal_recv()\n\truntime/sigqueue.go:152 +0x98\nos/signal.loop()\n\tos/signal/signal_unix.go:23 +0x13\ncreated by os/signal.Notify.func2.1 in goroutine 1\n\tos/…",
+                      "… +332 more items"
                     ],
                     "Host": {
                       "Arch": "amd64",
                       "Memory": {
-                        "AvailableBytes": 108514254848,
+                        "AvailableBytes": 102748241920,
                         "TotalBytes": 132431224832
                       },
                       "NumCPU": 20,
@@ -1073,43 +1073,43 @@
                               "CPUIntervalNS": null,
                               "CPUPercent": null,
                               "Errors": "{… 0 fields}",
-                              "RSSBytes": 239702016,
-                              "SampledAt": "2026-11-29T01:36:44.399860142+01:00",
+                              "RSSBytes": 242728960,
+                              "SampledAt": "2026-11-30T09:04:03.493064613+01:00",
                               "StartedAtUnixMS": 1795565957390,
-                              "SystemCPUSeconds": 1296.77,
-                              "UserCPUSeconds": 3321.72
+                              "SystemCPUSeconds": 1680.47,
+                              "UserCPUSeconds": 4248.09
                             },
                             {
-                              "CPUIntervalNS": 251585441,
-                              "CPUPercent": 0,
+                              "CPUIntervalNS": 251225175,
+                              "CPUPercent": 9.050592777703588e-11,
                               "Errors": "{… 0 fields}",
-                              "RSSBytes": 239702016,
-                              "SampledAt": "2026-11-29T01:36:44.651445511+01:00",
+                              "RSSBytes": 242733056,
+                              "SampledAt": "2026-11-30T09:04:03.744289706+01:00",
                               "StartedAtUnixMS": 1795565957390,
-                              "SystemCPUSeconds": 1296.77,
-                              "UserCPUSeconds": 3321.72
+                              "SystemCPUSeconds": 1680.47,
+                              "UserCPUSeconds": 4248.09
                             }
                           ],
                           "Shim": false,
                           "TaskID": ""
                         }
                       ],
-                      "NumGoroutine": 286,
+                      "NumGoroutine": 335,
                       "Self": {
                         "PID": 2955251,
-                        "RSSBytes": 239702016
+                        "RSSBytes": 242733056
                       },
                       "Shims": {
                         "Count": 0,
                         "TotalRSSBytes": 0
                       },
-                      "UptimeSec": 346646
+                      "UptimeSec": 459885
                     },
                     "SchemaVersion": 1,
                     "State": {
                       "Images": {
-                        "Count": 12,
-                        "TotalBytes": 214922
+                        "Count": 21,
+                        "TotalBytes": 250838
                       },
                       "Sandboxes": {
                         "Running": 0,
@@ -1520,8 +1520,8 @@
                                             },
                                             "CPUPercent": {
                                               "type": [
-                                                "integer",
-                                                "null"
+                                                "null",
+                                                "number"
                                               ]
                                             },
                                             "Errors": {
@@ -1827,45 +1827,45 @@
                   "images": [
                     {
                       "containers": 0,
-                      "created_at": "2026-11-27T02:45:19.063365449Z",
-                      "id": "sha256:40426986ca4718a6258fd041252d4418a61518ccd6599458182977a8c8f1a660",
+                      "created_at": "2026-11-29T20:27:48.748212213Z",
+                      "id": "sha256:c5826864c2a7cca51615bb1dfedcabbf9619a43e5c4857a0e86e1949b0ad8c04",
                       "names": [
-                        "docker.io/sbx/claude:latest"
+                        "docker.io/library/sbx-kit-src:spec-02e513fa8341"
                       ],
                       "shared_size": 0,
-                      "size": 1583476092,
-                      "unique_size": 1583476092
+                      "size": 6830,
+                      "unique_size": 6830
                     },
                     {
                       "containers": 0,
-                      "created_at": "2026-11-23T15:50:28.265723834Z",
-                      "id": "sha256:33135a6168ddd0844f195a8b69c9704c57bbecec9a53a9e885f04fab655933bc",
+                      "created_at": "2026-11-29T20:27:48.492970387Z",
+                      "id": "sha256:093822c9d8e2f2015f6f1152aa8847f7367f6d06e24f0602b614a52371f8c4c0",
                       "names": [
-                        "docker.io/sbx/claude@sha256:33135a6168ddd0844f195a8b69c9704c57bbecec9a53a9e885f04fab655933bc"
+                        "docker.io/library/sbx-kit-src:spec-0cddaaa0f9a6"
                       ],
-                      "shared_size": 26359,
-                      "size": 1553528920,
-                      "unique_size": 1553502561
+                      "shared_size": 0,
+                      "size": 6721,
+                      "unique_size": 6721
                     },
                     {
                       "containers": 0,
-                      "created_at": "2026-11-25T01:53:08.194463963Z",
-                      "id": "sha256:8e4b1de5aa2cf597e981820f94fd610b0ce9297ac54325911cad9e473233d783",
+                      "created_at": "2026-11-29T20:27:48.630776346Z",
+                      "id": "sha256:088b26f036c763a764b6416b064ca1fcdeeece1c6268e3c33f4fa0564f8472cf",
                       "names": [
-                        "docker.io/sbx/claude@sha256:8e4b1de5aa2cf597e981820f94fd610b0ce9297ac54325911cad9e473233d783"
+                        "docker.io/library/sbx-kit-src:spec-249d25ccdca1"
                       ],
                       "shared_size": 0,
-                      "size": 1578855587,
-                      "unique_size": 1578855587
+                      "size": 5853,
+                      "unique_size": 5853
                     },
-                    "… +8 more items"
+                    "… +16 more items"
                   ],
                   "summaries": [
                     {
                       "active": 0,
-                      "reclaimable": 14612962573,
-                      "size": 14612962573,
-                      "total_count": 11,
+                      "reclaimable": 14613012007,
+                      "size": 14613012007,
+                      "total_count": 19,
                       "type": "Images"
                     },
                     {
@@ -2054,6 +2054,8 @@
           "create-b-from-template",
           "create-b-static-mcp",
           "create-c-clone",
+          "create-cl-clone",
+          "create-cm-mount",
           "create-cq-cred-required",
           "create-cr-cred",
           "create-e",
@@ -2063,7 +2065,10 @@
           "create-k-skills-readwrite",
           "create-m-mcp",
           "create-n-net",
+          "create-nh",
+          "create-ni",
           "create-ni-net-install",
+          "create-nj",
           "create-nk",
           "create-np",
           "create-nq",
@@ -2089,6 +2094,8 @@
           "exec-a-stdin",
           "exec-b-saved",
           "exec-c-commit",
+          "exec-cl-contents",
+          "exec-cm-owners",
           "exec-tty",
           "exec-tty-sized",
           "exec-w-mounts",
@@ -2106,6 +2113,7 @@
           "kit-compile-cred-echo",
           "kit-compile-json",
           "kit-compile-net",
+          "kit-compile-probe",
           "kit-compile-shortcut",
           "kit-forge-agent",
           "kit-forge-base",
@@ -2154,8 +2162,11 @@
           "policy-ls-j",
           "policy-ls-n",
           "policy-ls-network-after",
+          "policy-ls-ni",
+          "policy-ls-nj",
           "policy-ls-nk",
           "policy-ls-np",
+          "policy-ls-ns",
           "policy-ls-s",
           "policy-ls-x",
           "policy-ls-y",
@@ -2171,6 +2182,7 @@
           "port-unpublish",
           "port-unpublish-multi",
           "probe-ab3-orphan-deny",
+          "probe-nh",
           "probe-nk",
           "probe-np-default",
           "probe-np-forms",
@@ -2184,6 +2196,8 @@
           "rm-aw",
           "rm-b",
           "rm-c",
+          "rm-cl",
+          "rm-cm",
           "rm-e",
           "rm-forged-base-sandboxes",
           "rm-forged-claude",
@@ -2193,6 +2207,7 @@
           "rm-kit-capability-sandboxes",
           "rm-kit-sandboxes",
           "rm-network-sandboxes",
+          "rm-ns",
           "rm-r",
           "rm-s",
           "rm-w",
@@ -2220,10 +2235,12 @@
           "template-save",
           "verify-kit-add",
           "verify-m-mcp",
-          "verify-mixin"
+          "verify-mixin",
+          "verify-ni",
+          "verify-nj"
         ],
         "x-observed": true,
-        "x-sample-count": 645
+        "x-sample-count": 709
       }
     },
     "/daemon/info": {
@@ -2622,6 +2639,8 @@
           "create-b-from-template",
           "create-b-static-mcp",
           "create-c-clone",
+          "create-cl-clone",
+          "create-cm-mount",
           "create-cq-cred-required",
           "create-cr-cred",
           "create-e",
@@ -2631,7 +2650,10 @@
           "create-k-skills-readwrite",
           "create-m-mcp",
           "create-n-net",
+          "create-nh",
+          "create-ni",
           "create-ni-net-install",
+          "create-nj",
           "create-nk",
           "create-np",
           "create-nq",
@@ -2659,6 +2681,8 @@
           "exec-a-stdin",
           "exec-b-saved",
           "exec-c-commit",
+          "exec-cl-contents",
+          "exec-cm-owners",
           "exec-tty",
           "exec-tty-sized",
           "exec-w-mounts",
@@ -2676,6 +2700,7 @@
           "kit-compile-cred-echo",
           "kit-compile-json",
           "kit-compile-net",
+          "kit-compile-probe",
           "kit-compile-shortcut",
           "kit-inspect-cred",
           "kit-inspect-shell",
@@ -2716,8 +2741,11 @@
           "policy-ls-j",
           "policy-ls-n",
           "policy-ls-network-after",
+          "policy-ls-ni",
+          "policy-ls-nj",
           "policy-ls-nk",
           "policy-ls-np",
+          "policy-ls-ns",
           "policy-ls-s",
           "policy-ls-x",
           "policy-ls-y",
@@ -2733,6 +2761,7 @@
           "port-unpublish",
           "port-unpublish-multi",
           "probe-ab3-orphan-deny",
+          "probe-nh",
           "probe-nk",
           "probe-np-default",
           "probe-np-forms",
@@ -2746,6 +2775,8 @@
           "rm-aw",
           "rm-b",
           "rm-c",
+          "rm-cl",
+          "rm-cm",
           "rm-e",
           "rm-forged-base-sandboxes",
           "rm-forged-claude",
@@ -2755,6 +2786,7 @@
           "rm-kit-capability-sandboxes",
           "rm-kit-sandboxes",
           "rm-network-sandboxes",
+          "rm-ns",
           "rm-r",
           "rm-s",
           "rm-w",
@@ -2789,10 +2821,12 @@
           "verify-kit-add",
           "verify-m-mcp",
           "verify-mixin",
+          "verify-ni",
+          "verify-nj",
           "version"
         ],
         "x-observed": true,
-        "x-sample-count": 239
+        "x-sample-count": 263
       }
     },
     "/daemon/settings/{key}": {
@@ -2961,6 +2995,7 @@
         ],
         "x-cli-scenarios": [
           "create-c-clone",
+          "create-cl-clone",
           "kit-forge-library",
           "kit-forge-library-shell",
           "kit-forge-shortcut",
@@ -2970,7 +3005,7 @@
           "shortcut-shell-unset"
         ],
         "x-observed": true,
-        "x-sample-count": 16
+        "x-sample-count": 17
       },
       "post": {
         "operationId": "post_daemon_settings_key",
@@ -3119,32 +3154,32 @@
                 "example": [
                   {
                     "agent": "shell",
-                    "created_at": "2026-11-29T00:37:25Z",
-                    "digest": "sha256:de52e8646c10111c5b016d362c14b7a9bb6b0e075af80911547ef1efcff79034",
-                    "id": "sha256:de52e8646c10111c5b016d362c14b7a9bb6b0e075af80911547ef1efcff79034",
+                    "created_at": "2026-11-30T08:04:44Z",
+                    "digest": "sha256:68a9d0751c44a1600bb144a5f546bcf3afbd677a82833e9ef3d1fe92d0329fe4",
+                    "id": "sha256:68a9d0751c44a1600bb144a5f546bcf3afbd677a82833e9ef3d1fe92d0329fe4",
                     "repository": "docker.io/library/sandbox-kit-assembled",
-                    "size": 230231236,
-                    "tag": "7c8a16a0a1e4c48a"
+                    "size": 230230397,
+                    "tag": "25a15ab5e01e5948"
                   },
                   {
                     "agent": "shell",
-                    "created_at": "2026-11-28T14:44:40Z",
-                    "digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
-                    "id": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                    "created_at": "2026-11-28T17:28:15Z",
+                    "digest": "sha256:b95ec003dea4f44e5d1a8eb951a0a378004db96ea1167e74879102862170c1e8",
+                    "id": "sha256:b95ec003dea4f44e5d1a8eb951a0a378004db96ea1167e74879102862170c1e8",
                     "repository": "docker.io/library/sandbox-kit-assembled",
-                    "size": 229847040,
-                    "tag": "f1f2bf639da5a346"
+                    "size": 229762155,
+                    "tag": "a4ba307e5d7105a5"
                   },
                   {
                     "agent": "shell",
-                    "created_at": "2026-11-28T14:44:40Z",
-                    "digest": "sha256:ad3045f02735ae0de61cde56e1248894160b0f71c848600bbf35ed84a19054c9",
-                    "id": "sha256:ad3045f02735ae0de61cde56e1248894160b0f71c848600bbf35ed84a19054c9",
+                    "created_at": "2026-11-28T17:28:15Z",
+                    "digest": "sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
+                    "id": "sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                     "repository": "docker.io/library/sandbox-kit-assembled",
-                    "size": 229763046,
-                    "tag": "ff581ffe7ff1c2d1"
+                    "size": 229857576,
+                    "tag": "a4ba307e5d7105a5-kit-0"
                   },
-                  "… +16 more items"
+                  "… +24 more items"
                 ],
                 "schema": {
                   "items": {
@@ -3196,12 +3231,13 @@
           "kit-compile-cred-echo",
           "kit-compile-json",
           "kit-compile-net",
+          "kit-compile-probe",
           "kit-compile-shortcut",
           "template-ls",
           "template-ls-all"
         ],
         "x-observed": true,
-        "x-sample-count": 32
+        "x-sample-count": 37
       }
     },
     "/docker/images/create": {
@@ -3233,21 +3269,21 @@
               "application/x-ndjson": {
                 "example": [
                   {
-                    "id": "c20d4b0e5cd1",
+                    "id": "c7879526bf41",
                     "progressDetail": {
                       "hidecounts": true
                     },
                     "status": "Already exists"
                   },
                   {
-                    "id": "74071fd551d6",
+                    "id": "80eb5a2c3cba",
                     "progressDetail": {
                       "hidecounts": true
                     },
                     "status": "Already exists"
                   },
                   {
-                    "id": "3f62b42b78a0",
+                    "id": "22308d4afdfc",
                     "progressDetail": {
                       "hidecounts": true
                     },
@@ -3435,14 +3471,14 @@
                     "bash",
                     "-l"
                   ],
-                  "created_at": "2026-11-28T14:44:40.681804371Z",
+                  "created_at": "2026-11-28T17:28:15Z",
                   "entrypoint": [
                     "bash",
                     "-c",
                     "exec \"$@\"",
                     "… +1 more items"
                   ],
-                  "id": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                  "id": "sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                   "user": "1000"
                 },
                 "schema": {
@@ -3519,6 +3555,8 @@
           "create-b-from-template",
           "create-b-static-mcp",
           "create-c-clone",
+          "create-cl-clone",
+          "create-cm-mount",
           "create-cq-cred-required",
           "create-cr-cred",
           "create-e",
@@ -3528,7 +3566,10 @@
           "create-k-skills-readwrite",
           "create-m-mcp",
           "create-n-net",
+          "create-nh",
+          "create-ni",
           "create-ni-net-install",
+          "create-nj",
           "create-nk",
           "create-np",
           "create-nq",
@@ -3548,10 +3589,11 @@
           "kit-compile-cred-echo",
           "kit-compile-json",
           "kit-compile-net",
+          "kit-compile-probe",
           "kit-compile-shortcut"
         ],
         "x-observed": true,
-        "x-sample-count": 74
+        "x-sample-count": 85
       }
     },
     "/docker/images/load": {
@@ -3622,7 +3664,9 @@
           "create-ifn-install-fail",
           "create-m-mcp",
           "create-n-net",
+          "create-ni",
           "create-ni-net-install",
+          "create-nj",
           "create-nk",
           "create-with-mixin",
           "image-load-invalid",
@@ -3634,6 +3678,7 @@
           "kit-compile-cred-echo",
           "kit-compile-json",
           "kit-compile-net",
+          "kit-compile-probe",
           "kit-compile-shortcut",
           "kit-inspect-cred",
           "kit-validate",
@@ -3658,6 +3703,8 @@
           "load-forged-json-f",
           "load-kit-source",
           "load-net-source",
+          "load-probe-source-0",
+          "load-probe-source-1",
           "load-ref-source",
           "template-load"
         ],
@@ -3667,7 +3714,7 @@
             "application/octet-stream"
           ]
         },
-        "x-sample-count": 51
+        "x-sample-count": 61
       }
     },
     "/docker/images/local-metadata": {
@@ -3675,7 +3722,7 @@
         "operationId": "get_docker_images_local_metadata",
         "parameters": [
           {
-            "example": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160",
+            "example": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb",
             "in": "query",
             "name": "name",
             "required": false,
@@ -3717,6 +3764,8 @@
           "create-ab3-plain",
           "create-b-static-mcp",
           "create-c-clone",
+          "create-cl-clone",
+          "create-cm-mount",
           "create-cq-cred-required",
           "create-cr-cred",
           "create-e",
@@ -3726,7 +3775,10 @@
           "create-k-skills-readwrite",
           "create-m-mcp",
           "create-n-net",
+          "create-nh",
+          "create-ni",
           "create-ni-net-install",
+          "create-nj",
           "create-nk",
           "create-np",
           "create-nq",
@@ -3746,10 +3798,11 @@
           "kit-compile-cred-echo",
           "kit-compile-json",
           "kit-compile-net",
+          "kit-compile-probe",
           "kit-compile-shortcut"
         ],
         "x-observed": true,
-        "x-sample-count": 39
+        "x-sample-count": 45
       }
     },
     "/docker/images/remove": {
@@ -3771,7 +3824,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "message": "removed image \"docker.io/library/sandbox-kit-assembled:62b7a81329beee96-template\""
+                  "message": "removed image \"docker.io/library/sandbox-kit-assembled:7a8a3be07fd6806e-template\""
                 },
                 "schema": {
                   "properties": {
@@ -3818,12 +3871,13 @@
           "kit-compile-caps",
           "kit-compile-cred-echo",
           "kit-compile-json",
+          "kit-compile-probe",
           "kit-compile-shortcut",
           "template-rm",
           "template-rm-2"
         ],
         "x-observed": true,
-        "x-sample-count": 45
+        "x-sample-count": 59
       }
     },
     "/events": {
@@ -3838,46 +3892,46 @@
                   {
                     "action": "allowed",
                     "data": {
-                      "count": 5,
-                      "host": "mcp-gateway.docker.internal:80",
-                      "last_seen": "2026-11-29T01:12:04.609301826+01:00",
+                      "count": 3,
+                      "host": "audit-net-probe-other.example.invalid:80",
+                      "last_seen": "2026-11-30T08:59:07.869882174+01:00",
                       "proxy_type": "forward",
-                      "rule": "<daemon-managed alias>",
-                      "since": "2026-11-29T01:12:02.764538856+01:00"
+                      "rule": "<dial failed>",
+                      "since": "2026-11-30T08:59:05.084652706+01:00"
                     },
-                    "id": "8807e9a2-8ef3-482d-a47d-b6c627f992a6",
-                    "sandbox_name": "example-opencode-2364078",
-                    "timestamp": "2026-11-29T01:36:00.504179515+01:00",
-                    "type": "policy.network"
-                  },
-                  {
-                    "action": "allowed",
-                    "data": {
-                      "count": 1,
-                      "host": "models.opencode.ai:443",
-                      "last_seen": "2026-11-29T01:12:03.273988603+01:00",
-                      "proxy_type": "forward-bypass",
-                      "rule": "",
-                      "since": "2026-11-29T01:12:03.273988603+01:00"
-                    },
-                    "id": "98980f70-8630-4f46-b1ce-9de4ae0a9145",
-                    "sandbox_name": "example-opencode-2364078",
-                    "timestamp": "2026-11-29T01:36:00.504215127+01:00",
+                    "id": "96942ebc-6e15-4aed-a6cc-51803c46caaf",
+                    "sandbox_name": "audit-ns",
+                    "timestamp": "2026-11-30T09:03:21.764753654+01:00",
                     "type": "policy.network"
                   },
                   {
                     "action": "allowed",
                     "data": {
                       "count": 3,
-                      "host": "mcp-gateway.docker.internal:80",
-                      "last_seen": "2026-11-29T01:10:47.23070041+01:00",
+                      "host": "audit-net-probe-denied.example.invalid:80",
+                      "last_seen": "2026-11-30T08:59:07.856488095+01:00",
                       "proxy_type": "forward",
-                      "rule": "<daemon-managed alias>",
-                      "since": "2026-11-29T01:10:45.959267628+01:00"
+                      "rule": "<dial failed>",
+                      "since": "2026-11-30T08:59:05.071204419+01:00"
                     },
-                    "id": "384a0919-fd2a-4794-ade3-58176dc7fe02",
-                    "sandbox_name": "example-opencode-2359852",
-                    "timestamp": "2026-11-29T01:36:00.504221028+01:00",
+                    "id": "fbd18742-a602-4855-8676-46071005e748",
+                    "sandbox_name": "audit-ns",
+                    "timestamp": "2026-11-30T09:03:21.764804284+01:00",
+                    "type": "policy.network"
+                  },
+                  {
+                    "action": "allowed",
+                    "data": {
+                      "count": 1,
+                      "host": "postman-echo.com:443",
+                      "last_seen": "2026-11-30T08:59:07.389308961+01:00",
+                      "proxy_type": "forward",
+                      "rule": "",
+                      "since": "2026-11-30T08:59:07.389308961+01:00"
+                    },
+                    "id": "29f3d123-f37e-466d-a66d-4b087423be74",
+                    "sandbox_name": "audit-ns",
+                    "timestamp": "2026-11-30T09:03:21.764814469+01:00",
                     "type": "policy.network"
                   }
                 ],
@@ -4517,64 +4571,64 @@
                 "example": {
                   "allowed_hosts": [
                     {
-                      "count_since": 5,
-                      "host": "mcp-gateway.docker.internal:80",
-                      "last_seen": "2026-11-29T01:12:04.609301826+01:00",
+                      "count_since": 3,
+                      "host": "audit-net-probe-other.example.invalid:80",
+                      "last_seen": "2026-11-30T08:59:07.869882174+01:00",
                       "proxy_type": "forward",
-                      "rule": "<daemon-managed alias>",
-                      "since": "2026-11-29T01:12:02.764538856+01:00",
-                      "vm_name": "example-opencode-2364078"
-                    },
-                    {
-                      "count_since": 1,
-                      "host": "models.opencode.ai:443",
-                      "last_seen": "2026-11-29T01:12:03.273988603+01:00",
-                      "proxy_type": "forward-bypass",
-                      "rule": "",
-                      "since": "2026-11-29T01:12:03.273988603+01:00",
-                      "vm_name": "example-opencode-2364078"
+                      "rule": "<dial failed>",
+                      "since": "2026-11-30T08:59:05.084652706+01:00",
+                      "vm_name": "audit-ns"
                     },
                     {
                       "count_since": 3,
-                      "host": "mcp-gateway.docker.internal:80",
-                      "last_seen": "2026-11-29T01:10:47.23070041+01:00",
+                      "host": "audit-net-probe-denied.example.invalid:80",
+                      "last_seen": "2026-11-30T08:59:07.856488095+01:00",
                       "proxy_type": "forward",
-                      "rule": "<daemon-managed alias>",
-                      "since": "2026-11-29T01:10:45.959267628+01:00",
-                      "vm_name": "example-opencode-2359852"
+                      "rule": "<dial failed>",
+                      "since": "2026-11-30T08:59:05.071204419+01:00",
+                      "vm_name": "audit-ns"
+                    },
+                    {
+                      "count_since": 1,
+                      "host": "postman-echo.com:443",
+                      "last_seen": "2026-11-30T08:59:07.389308961+01:00",
+                      "proxy_type": "forward",
+                      "rule": "",
+                      "since": "2026-11-30T08:59:07.389308961+01:00",
+                      "vm_name": "audit-ns"
                     },
                     "… +97 more items"
                   ],
                   "blocked_hosts": [
                     {
                       "count_since": 2,
-                      "host": "172.17.0.0:3128",
-                      "last_seen": "2026-11-29T00:36:37.150358115+01:00",
-                      "proxy_type": "network",
-                      "reason": "Direct TCP connections not allowed",
-                      "rule": "<tcp proxy policy>",
-                      "since": "2026-11-29T00:36:37.150066232+01:00",
-                      "vm_name": "example-kit-args-2278575"
+                      "host": "audit-net-probe-http.example.invalid:80",
+                      "last_seen": "2026-11-30T08:59:07.864094501+01:00",
+                      "proxy_type": "forward",
+                      "reason": "Denied by local rule",
+                      "rule": "HTTP request (query redacted)",
+                      "since": "2026-11-30T08:59:07.530082896+01:00",
+                      "vm_name": "audit-ns"
                     },
                     {
-                      "count_since": 2,
-                      "host": "[fd44:49a1:423a::]:3128",
-                      "last_seen": "2026-11-29T00:36:37.150347758+01:00",
-                      "proxy_type": "network",
-                      "reason": "Direct TCP connections not allowed",
-                      "rule": "<tcp proxy policy>",
-                      "since": "2026-11-29T00:36:37.150138975+01:00",
-                      "vm_name": "example-kit-args-2278575"
+                      "count_since": 1,
+                      "host": "audit-net-probe-denied.example.invalid:80",
+                      "last_seen": "2026-11-30T08:58:42.442709509+01:00",
+                      "proxy_type": "forward",
+                      "reason": "Denied by local rule",
+                      "rule": "denied: rule \"kit:audit-nj:install:deny\" matched op(action=net:connect:tcp, resource=net:domain:audit-net-probe-denied.example.invalid:80)",
+                      "since": "2026-11-30T08:58:42.442709509+01:00",
+                      "vm_name": "audit-nj"
                     },
                     {
-                      "count_since": 2,
-                      "host": "172.17.0.0:3128",
-                      "last_seen": "2026-11-29T00:36:33.988664854+01:00",
-                      "proxy_type": "network",
-                      "reason": "Direct TCP connections not allowed",
-                      "rule": "<tcp proxy policy>",
-                      "since": "2026-11-29T00:36:33.987659419+01:00",
-                      "vm_name": "sbx-kit-compile-2278575-0"
+                      "count_since": 3,
+                      "host": "audit-net-probe-denied.example.invalid:80",
+                      "last_seen": "2026-11-30T08:58:35.363250356+01:00",
+                      "proxy_type": "forward",
+                      "reason": "Denied by local rule",
+                      "rule": "denied: rule \"kit:audit-ni:deny\" matched op(action=net:connect:tcp, resource=net:domain:audit-net-probe-denied.example.invalid:80)",
+                      "since": "2026-11-30T08:58:32.933254055+01:00",
+                      "vm_name": "audit-ni"
                     },
                     "… +97 more items"
                   ]
@@ -4677,10 +4731,12 @@
           "policy"
         ],
         "x-cli-scenarios": [
+          "log-network-after-rm",
+          "log-network-before-rm",
           "policy-log"
         ],
         "x-observed": true,
-        "x-sample-count": 1
+        "x-sample-count": 3
       }
     },
     "/policy/network/profiles": {
@@ -4966,8 +5022,11 @@
           "policy-ls-j",
           "policy-ls-n",
           "policy-ls-network-after",
+          "policy-ls-ni",
+          "policy-ls-nj",
           "policy-ls-nk",
           "policy-ls-np",
+          "policy-ls-ns",
           "policy-ls-s",
           "policy-ls-x",
           "policy-ls-y",
@@ -4979,7 +5038,7 @@
           "rules-ifn-after"
         ],
         "x-observed": true,
-        "x-sample-count": 26
+        "x-sample-count": 29
       },
       "post": {
         "operationId": "post_policy_network_rules",
@@ -5069,7 +5128,7 @@
                             "udp"
                           ],
                           "resource": "audit-deny.example.com",
-                          "rule_id": "6daf498a-6aba-4894-8b41-ee467d60dba4"
+                          "rule_id": "72cf53a0-43da-49d3-a016-9b2b7a8a680b"
                         }
                       ],
                       "resources": [
@@ -5170,11 +5229,13 @@
           "policy"
         ],
         "x-cli-scenarios": [
+          "allow-nh-http",
           "allow-nq-host",
           "allow-nq-http",
           "create-s-options",
           "deny-np-forms",
           "deny-nq-all",
+          "http-deny-ns-stopped",
           "policy-allow-global",
           "policy-allow-sbx",
           "policy-allow-sbx-http",
@@ -5195,7 +5256,7 @@
             "application/json"
           ]
         },
-        "x-sample-count": 18
+        "x-sample-count": 20
       }
     },
     "/policy/network/setup": {
@@ -5237,6 +5298,8 @@
           "create-b-from-template",
           "create-b-static-mcp",
           "create-c-clone",
+          "create-cl-clone",
+          "create-cm-mount",
           "create-cq-cred-required",
           "create-cr-cred",
           "create-e",
@@ -5246,7 +5309,10 @@
           "create-k-skills-readwrite",
           "create-m-mcp",
           "create-n-net",
+          "create-nh",
+          "create-ni",
           "create-ni-net-install",
+          "create-nj",
           "create-nk",
           "create-np",
           "create-nq",
@@ -5268,6 +5334,8 @@
           "exec-a-stdin",
           "exec-b-saved",
           "exec-c-commit",
+          "exec-cl-contents",
+          "exec-cm-owners",
           "exec-tty",
           "exec-tty-sized",
           "exec-w-mounts",
@@ -5276,6 +5344,7 @@
           "kit-compile-cred-echo",
           "kit-compile-json",
           "kit-compile-net",
+          "kit-compile-probe",
           "kit-compile-shortcut",
           "mcp-ls",
           "policy-inspect",
@@ -5291,13 +5360,17 @@
           "policy-ls-j",
           "policy-ls-n",
           "policy-ls-network-after",
+          "policy-ls-ni",
+          "policy-ls-nj",
           "policy-ls-nk",
           "policy-ls-np",
+          "policy-ls-ns",
           "policy-ls-s",
           "policy-ls-x",
           "policy-ls-y",
           "policy-ls-y-swapped",
           "probe-ab3-orphan-deny",
+          "probe-nh",
           "probe-nk",
           "probe-np-default",
           "probe-np-forms",
@@ -5309,10 +5382,12 @@
           "run-r-tty",
           "verify-kit-add",
           "verify-m-mcp",
-          "verify-mixin"
+          "verify-mixin",
+          "verify-ni",
+          "verify-nj"
         ],
         "x-observed": true,
-        "x-sample-count": 86
+        "x-sample-count": 100
       },
       "post": {
         "operationId": "post_policy_network_setup",
@@ -5489,7 +5564,7 @@
                   {
                     "agentContext": "This is a plain shell sandbox on DHI: bash, git, apt, a Docker\nengine (compose/buildx) that sbx starts for you, curl, gh, jq,\nmake, and Python 3 with pip and uv. This kit ships no network\npolicy of it…",
                     "kitHubPublication": {
-                      "digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                      "digest": "sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                       "repository": "sbx/shell"
                     },
                     "kitUsage": {
@@ -5514,7 +5589,7 @@
                       ],
                       "schemaVersion": "3",
                       "sourceURL": "https://github.com/docker-hardened-images/definitions",
-                      "template": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150"
+                      "template": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0"
                     },
                     "storageSource": "oci://docker.io/sbx/shell:latest",
                     "v3": {
@@ -5556,7 +5631,7 @@
                       "sourceUrl": "https://github.com/docker-hardened-images/definitions",
                       "version": "1.1.0"
                     },
-                    "v3Digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                    "v3Digest": "sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                     "v3Effective": {
                       "author": "Docker, Inc. https://docker.com",
                       "capabilities": [
@@ -5594,7 +5669,7 @@
                       "exec \"$@\"",
                       "… +1 more items"
                     ],
-                    "v3Reference": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                    "v3Reference": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                     "v3Selection": {
                       "capabilities": [
                         {
@@ -5676,7 +5751,7 @@
                   }
                 ],
                 "kits": [
-                  "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150"
+                  "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0"
                 ],
                 "name": "audit-w",
                 "pull_policy": "missing",
@@ -5815,9 +5890,7 @@
                                 }
                               },
                               "type": "object",
-                              "x-cli-always-sends": [
-                                "allow"
-                              ]
+                              "x-cli-always-sends": []
                             }
                           },
                           "type": "object",
@@ -5879,9 +5952,7 @@
                             }
                           },
                           "type": "object",
-                          "x-cli-always-sends": [
-                            "install"
-                          ]
+                          "x-cli-always-sends": []
                         },
                         "credentials": {
                           "items": {
@@ -6384,6 +6455,20 @@
                                               ]
                                             },
                                             "type": "array"
+                                          },
+                                          {
+                                            "properties": {
+                                              "deny": {
+                                                "items": {
+                                                  "type": "string"
+                                                },
+                                                "type": "array"
+                                              }
+                                            },
+                                            "type": "object",
+                                            "x-cli-always-sends": [
+                                              "deny"
+                                            ]
                                           }
                                         ]
                                       },
@@ -6519,9 +6604,7 @@
                                           }
                                         },
                                         "type": "object",
-                                        "x-cli-always-sends": [
-                                          "allow"
-                                        ]
+                                        "x-cli-always-sends": []
                                       },
                                       "service": {
                                         "type": "string"
@@ -6900,6 +6983,20 @@
                                               ]
                                             },
                                             "type": "array"
+                                          },
+                                          {
+                                            "properties": {
+                                              "deny": {
+                                                "items": {
+                                                  "type": "string"
+                                                },
+                                                "type": "array"
+                                              }
+                                            },
+                                            "type": "object",
+                                            "x-cli-always-sends": [
+                                              "deny"
+                                            ]
                                           }
                                         ]
                                       },
@@ -7035,9 +7132,7 @@
                                           }
                                         },
                                         "type": "object",
-                                        "x-cli-always-sends": [
-                                          "allow"
-                                        ]
+                                        "x-cli-always-sends": []
                                       },
                                       "service": {
                                         "type": "string"
@@ -7302,6 +7397,20 @@
                                               ]
                                             },
                                             "type": "array"
+                                          },
+                                          {
+                                            "properties": {
+                                              "deny": {
+                                                "items": {
+                                                  "type": "string"
+                                                },
+                                                "type": "array"
+                                              }
+                                            },
+                                            "type": "object",
+                                            "x-cli-always-sends": [
+                                              "deny"
+                                            ]
                                           }
                                         ]
                                       },
@@ -7437,9 +7546,7 @@
                                           }
                                         },
                                         "type": "object",
-                                        "x-cli-always-sends": [
-                                          "allow"
-                                        ]
+                                        "x-cli-always-sends": []
                                       },
                                       "service": {
                                         "type": "string"
@@ -7803,21 +7910,147 @@
                   {
                     "result": {
                       "agent": "shell",
-                      "id": "07c5434c-88f9-4356-9092-48eab801ce71",
+                      "id": "b6b370d3-dbe3-4537-8b06-ec94ba4ee3dc",
                       "mcp": {
-                        "port": 44461,
+                        "port": 33621,
                         "state": "ready",
                         "static": false,
                         "url": "http://mcp-gateway.docker.internal/mcp"
                       },
-                      "name": "audit-c",
+                      "name": "audit-w",
                       "status": "running",
-                      "workspace": "/tmp/docker-sandbox-audit-work/repo"
+                      "workspace": "/tmp/docker-sandbox-audit-work/fixtures/mountdir"
                     }
                   }
                 ],
                 "schema": {
-                  "type": "string"
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "properties": {
+                        "result": {
+                          "properties": {
+                            "agent": {
+                              "type": "string"
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "mcp": {
+                              "properties": {
+                                "port": {
+                                  "type": "integer"
+                                },
+                                "state": {
+                                  "type": "string"
+                                },
+                                "static": {
+                                  "type": "boolean"
+                                },
+                                "url": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "port",
+                                "state",
+                                "static",
+                                "url"
+                              ],
+                              "type": "object"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string"
+                            },
+                            "workspace": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "agent",
+                            "id",
+                            "mcp",
+                            "name",
+                            "status",
+                            "workspace"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "result"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "string",
+                      "x-ndjson-item": {
+                        "properties": {
+                          "progress": {
+                            "type": "string"
+                          },
+                          "result": {
+                            "properties": {
+                              "agent": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "mcp": {
+                                "properties": {
+                                  "port": {
+                                    "type": "integer"
+                                  },
+                                  "state": {
+                                    "type": "string"
+                                  },
+                                  "static": {
+                                    "type": "boolean"
+                                  },
+                                  "url": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "port",
+                                  "state",
+                                  "static",
+                                  "url"
+                                ],
+                                "type": "object"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "workspace": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "agent",
+                              "id",
+                              "mcp",
+                              "name",
+                              "status",
+                              "workspace"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [],
+                        "type": "object"
+                      }
+                    }
+                  ]
                 }
               }
             },
@@ -7828,9 +8061,9 @@
               "application/json": {
                 "example": {
                   "agent": "shell",
-                  "id": "660c470a-ee28-4590-9079-ab3a739a23fb",
+                  "id": "9443b4b2-4eb1-4e30-9923-d9ce76311b43",
                   "mcp": {
-                    "port": 38723,
+                    "port": 42445,
                     "state": "ready",
                     "static": false,
                     "url": "http://mcp-gateway.docker.internal/mcp"
@@ -7970,6 +8203,8 @@
           "create-b-static-mcp",
           "create-c-clone",
           "create-ck-forged",
+          "create-cl-clone",
+          "create-cm-mount",
           "create-cq-cred-required",
           "create-cr-cred",
           "create-e",
@@ -7992,10 +8227,14 @@
           "create-m-mcp",
           "create-m-mounts-only",
           "create-n-net",
+          "create-nh",
+          "create-ni",
           "create-ni-net-install",
+          "create-nj",
           "create-nk",
           "create-np",
           "create-nq",
+          "create-ns",
           "create-p-plain",
           "create-p-profile-unknown",
           "create-r",
@@ -8013,6 +8252,7 @@
           "kit-compile-cred-echo",
           "kit-compile-json",
           "kit-compile-net",
+          "kit-compile-probe",
           "kit-compile-shortcut"
         ],
         "x-observed": true,
@@ -8024,7 +8264,7 @@
             "application/json"
           ]
         },
-        "x-sample-count": 68,
+        "x-sample-count": 76,
         "x-streaming": "Response never completed during capture (long-lived stream or hijacked connection)"
       }
     },
@@ -8041,7 +8281,7 @@
             }
           },
           {
-            "example": "0468ff8f-9979-4808-8059-abb7149c1e92",
+            "example": "000f445a-e504-4b29-b48f-b5fbd0a2175e",
             "in": "query",
             "name": "expected_id",
             "required": false,
@@ -8140,6 +8380,7 @@
           "kit-compile-cred-echo",
           "kit-compile-json",
           "kit-compile-net",
+          "kit-compile-probe",
           "kit-compile-shortcut",
           "rm-a",
           "rm-ab",
@@ -8148,6 +8389,8 @@
           "rm-aw",
           "rm-b",
           "rm-c",
+          "rm-cl",
+          "rm-cm",
           "rm-e",
           "rm-forged-base-sandboxes",
           "rm-forged-claude",
@@ -8157,6 +8400,7 @@
           "rm-kit-capability-sandboxes",
           "rm-kit-sandboxes",
           "rm-network-sandboxes",
+          "rm-ns",
           "rm-r",
           "rm-s",
           "rm-w",
@@ -8164,7 +8408,7 @@
           "sandbox-delete-unknown"
         ],
         "x-observed": true,
-        "x-sample-count": 61
+        "x-sample-count": 69
       },
       "get": {
         "operationId": "get_sandbox_name",
@@ -8198,7 +8442,7 @@
                     }
                   ],
                   "agent": "shell",
-                  "created_at": "2026-11-29T01:43:43+01:00",
+                  "created_at": "2026-11-30T09:11:32+01:00",
                   "effective_working_dir": "/tmp/docker-sandbox-audit-work/fixtures/mountdir",
                   "host_mounts": [
                     {
@@ -8218,18 +8462,18 @@
                     },
                     "… +1 more items"
                   ],
-                  "id": "caa37247-1d81-4db5-ac35-670539a5eb74",
+                  "id": "b6b370d3-dbe3-4537-8b06-ec94ba4ee3dc",
                   "labels": {
                     "com.docker.container.etc-hosts": "disabled",
                     "com.docker.container.fuse": "true",
                     "com.docker.sandbox.agent": "shell",
                     "com.docker.sandbox.agent-start-script": "sha256:dfb0220b00df4817e9fcd3281ce32c31732d2f19a3cca126ac25f8246184a04a",
                     "com.docker.sandbox.createdVersion": "v0.54.1",
-                    "com.docker.sandbox.kit-base-image": "sandbox-kit-assembled:f1f2bf639da5a346",
-                    "com.docker.sandbox.kit-base-template": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
-                    "com.docker.sandbox.kit-lock": "{\"version\":1,\"kits\":[{\"reference\":\"docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150\",\"digest\":\"sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada376616079…",
+                    "com.docker.sandbox.kit-base-image": "sandbox-kit-assembled:e572ea99f7914241",
+                    "com.docker.sandbox.kit-base-template": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
+                    "com.docker.sandbox.kit-lock": "{\"version\":1,\"kits\":[{\"reference\":\"docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0\",\"digest\":\"sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00…",
                     "com.docker.sandbox.kit-workspace-dir": "false",
-                    "com.docker.sandbox.kits": "[\"docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150\"]",
+                    "com.docker.sandbox.kits": "[\"docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0\"]",
                     "com.docker.sandbox.mount-snapshot": "v1:f689acaba707cb874499c2b0fd10ce3ccca81eb61a964828a05772cd1ba5adc5",
                     "com.docker.sandbox.name": "audit-w",
                     "com.docker.sandbox.skillsReserved": "true",
@@ -8241,7 +8485,7 @@
                     "com.docker.sdk.lang": "go",
                     "docker/sandbox": "true"
                   },
-                  "last_used_at": "2026-11-29T00:43:43.116558029Z",
+                  "last_used_at": "2026-11-30T08:11:32.374552182Z",
                   "name": "audit-w",
                   "runtime_mounts": [],
                   "status": "running",
@@ -8466,6 +8710,8 @@
           "create-b-from-template",
           "create-b-static-mcp",
           "create-c-clone",
+          "create-cl-clone",
+          "create-cm-mount",
           "create-cq-cred-required",
           "create-cr-cred",
           "create-e",
@@ -8475,7 +8721,10 @@
           "create-k-skills-readwrite",
           "create-m-mcp",
           "create-n-net",
+          "create-nh",
+          "create-ni",
           "create-ni-net-install",
+          "create-nj",
           "create-nk",
           "create-np",
           "create-nq",
@@ -8497,6 +8746,8 @@
           "exec-a-stdin",
           "exec-b-saved",
           "exec-c-commit",
+          "exec-cl-contents",
+          "exec-cm-owners",
           "exec-tty",
           "exec-tty-sized",
           "exec-w-mounts",
@@ -8529,6 +8780,7 @@
           "kit-compile-cred-echo",
           "kit-compile-json",
           "kit-compile-net",
+          "kit-compile-probe",
           "kit-compile-shortcut",
           "policy-ls-ck",
           "policy-ls-f",
@@ -8538,8 +8790,11 @@
           "policy-ls-i",
           "policy-ls-j",
           "policy-ls-n",
+          "policy-ls-ni",
+          "policy-ls-nj",
           "policy-ls-nk",
           "policy-ls-np",
+          "policy-ls-ns",
           "policy-ls-s",
           "policy-ls-x",
           "policy-ls-y",
@@ -8547,6 +8802,7 @@
           "port-publish",
           "port-publish-multi",
           "probe-ab3-orphan-deny",
+          "probe-nh",
           "probe-nk",
           "probe-np-default",
           "probe-np-forms",
@@ -8558,6 +8814,8 @@
           "rm-aw",
           "rm-b",
           "rm-c",
+          "rm-cl",
+          "rm-cm",
           "rm-e",
           "rm-forged-base-sandboxes",
           "rm-forged-claude",
@@ -8567,6 +8825,7 @@
           "rm-kit-capability-sandboxes",
           "rm-kit-sandboxes",
           "rm-network-sandboxes",
+          "rm-ns",
           "rm-r",
           "rm-s",
           "rm-w",
@@ -8585,10 +8844,12 @@
           "template-save",
           "verify-kit-add",
           "verify-m-mcp",
-          "verify-mixin"
+          "verify-mixin",
+          "verify-ni",
+          "verify-nj"
         ],
         "x-observed": true,
-        "x-sample-count": 262
+        "x-sample-count": 298
       }
     },
     "/sandbox/{name}/agent/session": {
@@ -8679,7 +8940,7 @@
             "description": "Switching Protocols (raw stream after the upgrade)",
             "headers": {
               "Sandboxes-Exec-Id": {
-                "example": "4a90a565b985752e21c9ffb6162dc5e5b14c0c315832a45f3b2cb1c0391397bf",
+                "example": "324d623dc5ad82d5b1966bd0eb425cefabe078bd9b9e26df26c4a4bb6f3719cf",
                 "schema": {
                   "type": "string"
                 }
@@ -8691,6 +8952,7 @@
           "sandbox"
         ],
         "x-cli-scenarios": [
+          "agent-cut",
           "agent-session-sized",
           "agent-session-stopped",
           "run-a",
@@ -8711,7 +8973,7 @@
             "tcp"
           ]
         },
-        "x-sample-count": 7
+        "x-sample-count": 8
       }
     },
     "/sandbox/{name}/credentials": {
@@ -8910,6 +9172,8 @@
           "exec-a-stdin",
           "exec-b-saved",
           "exec-c-commit",
+          "exec-cl-contents",
+          "exec-cm-owners",
           "exec-tty",
           "exec-tty-sized",
           "exec-w-mounts",
@@ -8917,11 +9181,13 @@
           "port-publish",
           "port-publish-multi",
           "probe-ab3-orphan-deny",
+          "probe-nh",
           "probe-nk",
           "probe-np-default",
           "probe-np-forms",
           "probe-nq",
           "push-ag-custom-secret",
+          "push-ns-custom-secret-stopped",
           "push-wc-credential",
           "remove-ag-custom-secret",
           "run-a",
@@ -8934,7 +9200,9 @@
           "secret-set-sbx",
           "verify-kit-add",
           "verify-m-mcp",
-          "verify-mixin"
+          "verify-mixin",
+          "verify-ni",
+          "verify-nj"
         ],
         "x-observed": true,
         "x-request-headers": {
@@ -8942,7 +9210,7 @@
             "application/json"
           ]
         },
-        "x-sample-count": 43
+        "x-sample-count": 49
       }
     },
     "/sandbox/{name}/debug/vm": {
@@ -9292,6 +9560,7 @@
           "cp-from-a",
           "cp-to-a",
           "exec-blocked",
+          "exec-cut",
           "exec-empty-cmd",
           "exec-env",
           "exec-missing-program",
@@ -9303,8 +9572,10 @@
           "probe-ag-removed",
           "probe-wc-after",
           "probe-wc-before",
+          "processes-after-cut",
           "search-ag-value",
           "verify-ck-forged",
+          "verify-cut",
           "verify-f-forged",
           "verify-fb-forged",
           "verify-fc-forged",
@@ -9316,6 +9587,7 @@
           "verify-i-forged",
           "verify-j-forged",
           "verify-kits-add",
+          "verify-ns",
           "verify-x-mcp"
         ],
         "x-observed": true,
@@ -9324,7 +9596,8 @@
             "application/json"
           ]
         },
-        "x-sample-count": 29
+        "x-sample-count": 33,
+        "x-streaming": "Response never completed during capture (long-lived stream or hijacked connection)"
       }
     },
     "/sandbox/{name}/exec/attach": {
@@ -9406,7 +9679,7 @@
             "description": "Switching Protocols (raw stream after the upgrade)",
             "headers": {
               "Sandboxes-Exec-Id": {
-                "example": "3f6e2d0e7aebc0c094e528854393748843c4e5199440126865c74f98b38f7a04",
+                "example": "4efbba30d21b7c3c5847f627979e3c493c124d55444fb188cb9487c4af868085",
                 "schema": {
                   "type": "string"
                 }
@@ -9439,25 +9712,32 @@
           "exec"
         ],
         "x-cli-scenarios": [
+          "attach-cut",
           "attach-stopped",
           "create-c-clone",
+          "create-cl-clone",
           "exec-a",
           "exec-a-mark",
           "exec-a-opts",
           "exec-a-stdin",
           "exec-b-saved",
           "exec-c-commit",
+          "exec-cl-contents",
+          "exec-cm-owners",
           "exec-tty",
           "exec-tty-sized",
           "exec-w-mounts",
           "probe-ab3-orphan-deny",
+          "probe-nh",
           "probe-nk",
           "probe-np-default",
           "probe-np-forms",
           "probe-nq",
           "verify-kit-add",
           "verify-m-mcp",
-          "verify-mixin"
+          "verify-mixin",
+          "verify-ni",
+          "verify-nj"
         ],
         "x-observed": true,
         "x-request-headers": {
@@ -9471,7 +9751,7 @@
             "tcp"
           ]
         },
-        "x-sample-count": 19
+        "x-sample-count": 26
       }
     },
     "/sandbox/{name}/exec/{exec_id}": {
@@ -9501,7 +9781,7 @@
               "application/json": {
                 "example": {
                   "exit_code": 0,
-                  "id": "3f6e2d0e7aebc0c094e528854393748843c4e5199440126865c74f98b38f7a04",
+                  "id": "4efbba30d21b7c3c5847f627979e3c493c124d55444fb188cb9487c4af868085",
                   "running": false
                 },
                 "schema": {
@@ -9554,17 +9834,21 @@
         ],
         "x-cli-scenarios": [
           "create-c-clone",
+          "create-cl-clone",
           "exec-a",
           "exec-a-mark",
           "exec-a-opts",
           "exec-a-stdin",
           "exec-b-saved",
           "exec-c-commit",
+          "exec-cl-contents",
+          "exec-cm-owners",
           "exec-inspect-unknown",
           "exec-tty",
           "exec-tty-sized",
           "exec-w-mounts",
           "probe-ab3-orphan-deny",
+          "probe-nh",
           "probe-nk",
           "probe-np-default",
           "probe-np-forms",
@@ -9576,10 +9860,12 @@
           "run-r-tty",
           "verify-kit-add",
           "verify-m-mcp",
-          "verify-mixin"
+          "verify-mixin",
+          "verify-ni",
+          "verify-nj"
         ],
         "x-observed": true,
-        "x-sample-count": 24
+        "x-sample-count": 30
       }
     },
     "/sandbox/{name}/exec/{exec_id}/resize": {
@@ -9669,7 +9955,7 @@
               "application/json": {
                 "example": {
                   "code": "exec_not_running",
-                  "message": "exec \"f715445ee23124d6232a50b3585e2c0204dff997ac2b78d262bc9bc0c24dc8ae\" is no longer running"
+                  "message": "exec \"e931f22639cfade24b492c5321745a4b410e525baee3b65f69d5b331c1e239b9\" is no longer running"
                 },
                 "schema": {
                   "properties": {
@@ -10487,7 +10773,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "port": 41831,
+                  "port": 33621,
                   "state": "ready",
                   "static": false,
                   "url": "http://mcp-gateway.docker.internal/mcp"
@@ -10557,6 +10843,8 @@
           "exec-a-stdin",
           "exec-b-saved",
           "exec-c-commit",
+          "exec-cl-contents",
+          "exec-cm-owners",
           "exec-tty",
           "exec-tty-sized",
           "exec-w-mounts",
@@ -10568,6 +10856,7 @@
           "loaded-gateway",
           "mcp-gateway-unknown-sandbox",
           "probe-ab3-orphan-deny",
+          "probe-nh",
           "probe-nk",
           "probe-np-default",
           "probe-np-forms",
@@ -10580,10 +10869,12 @@
           "static-gateway",
           "verify-kit-add",
           "verify-m-mcp",
-          "verify-mixin"
+          "verify-mixin",
+          "verify-ni",
+          "verify-nj"
         ],
         "x-observed": true,
-        "x-sample-count": 30
+        "x-sample-count": 35
       }
     },
     "/sandbox/{name}/mcp/gateway/servers": {
@@ -11024,6 +11315,7 @@
         ],
         "x-cli-scenarios": [
           "exec-c-commit",
+          "exec-cl-contents",
           "port-ls",
           "port-unpublish",
           "port-unpublish-multi",
@@ -11031,7 +11323,7 @@
           "ports-unknown-sandbox"
         ],
         "x-observed": true,
-        "x-sample-count": 7
+        "x-sample-count": 8
       },
       "post": {
         "operationId": "post_sandbox_name_ports",
@@ -11484,7 +11776,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "image_id": "sha256:de52e8646c10111c5b016d362c14b7a9bb6b0e075af80911547ef1efcff79034",
+                  "image_id": "sha256:68a9d0751c44a1600bb144a5f546bcf3afbd677a82833e9ef3d1fe92d0329fe4",
                   "tag": "docker.io/library/audit-snap:v1"
                 },
                 "schema": {
@@ -11598,6 +11890,8 @@
           "create-b-from-template",
           "create-b-static-mcp",
           "create-c-clone",
+          "create-cl-clone",
+          "create-cm-mount",
           "create-cq-cred-required",
           "create-cr-cred",
           "create-e",
@@ -11605,7 +11899,10 @@
           "create-k-skills-readwrite",
           "create-m-mcp",
           "create-n-net",
+          "create-nh",
+          "create-ni",
           "create-ni-net-install",
+          "create-nj",
           "create-nk",
           "create-np",
           "create-nq",
@@ -11624,6 +11921,8 @@
           "exec-a-stdin",
           "exec-b-saved",
           "exec-c-commit",
+          "exec-cl-contents",
+          "exec-cm-owners",
           "exec-tty",
           "exec-tty-sized",
           "exec-w-mounts",
@@ -11635,8 +11934,10 @@
           "kit-compile-cred-echo",
           "kit-compile-json",
           "kit-compile-net",
+          "kit-compile-probe",
           "kit-compile-shortcut",
           "probe-ab3-orphan-deny",
+          "probe-nh",
           "probe-nk",
           "probe-np-default",
           "probe-np-forms",
@@ -11660,6 +11961,7 @@
           "session-hold-gr",
           "session-hold-i",
           "session-hold-j",
+          "session-hold-ns",
           "session-hold-p",
           "session-hold-wc",
           "session-hold-x",
@@ -11667,10 +11969,12 @@
           "session-unknown",
           "verify-kit-add",
           "verify-m-mcp",
-          "verify-mixin"
+          "verify-mixin",
+          "verify-ni",
+          "verify-nj"
         ],
         "x-observed": true,
-        "x-sample-count": 83,
+        "x-sample-count": 96,
         "x-streaming": "Response never completed during capture (long-lived stream or hijacked connection)"
       }
     },
@@ -11801,7 +12105,7 @@
                     }
                   ],
                   "agent": "shell",
-                  "created_at": "2026-11-29T01:43:43+01:00",
+                  "created_at": "2026-11-30T09:11:32+01:00",
                   "effective_working_dir": "/tmp/docker-sandbox-audit-work/fixtures/mountdir",
                   "host_mounts": [
                     {
@@ -11821,18 +12125,18 @@
                     },
                     "… +1 more items"
                   ],
-                  "id": "caa37247-1d81-4db5-ac35-670539a5eb74",
+                  "id": "b6b370d3-dbe3-4537-8b06-ec94ba4ee3dc",
                   "labels": {
                     "com.docker.container.etc-hosts": "disabled",
                     "com.docker.container.fuse": "true",
                     "com.docker.sandbox.agent": "shell",
                     "com.docker.sandbox.agent-start-script": "sha256:dfb0220b00df4817e9fcd3281ce32c31732d2f19a3cca126ac25f8246184a04a",
                     "com.docker.sandbox.createdVersion": "v0.54.1",
-                    "com.docker.sandbox.kit-base-image": "sandbox-kit-assembled:f1f2bf639da5a346",
-                    "com.docker.sandbox.kit-base-template": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
-                    "com.docker.sandbox.kit-lock": "{\"version\":1,\"kits\":[{\"reference\":\"docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150\",\"digest\":\"sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada376616079…",
+                    "com.docker.sandbox.kit-base-image": "sandbox-kit-assembled:e572ea99f7914241",
+                    "com.docker.sandbox.kit-base-template": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
+                    "com.docker.sandbox.kit-lock": "{\"version\":1,\"kits\":[{\"reference\":\"docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0\",\"digest\":\"sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00…",
                     "com.docker.sandbox.kit-workspace-dir": "false",
-                    "com.docker.sandbox.kits": "[\"docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150\"]",
+                    "com.docker.sandbox.kits": "[\"docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0\"]",
                     "com.docker.sandbox.mount-snapshot": "v1:f689acaba707cb874499c2b0fd10ce3ccca81eb61a964828a05772cd1ba5adc5",
                     "com.docker.sandbox.name": "audit-w",
                     "com.docker.sandbox.skillsReserved": "true",
@@ -11844,7 +12148,7 @@
                     "com.docker.sdk.lang": "go",
                     "docker/sandbox": "true"
                   },
-                  "last_used_at": "2026-11-29T00:43:44.98759297Z",
+                  "last_used_at": "2026-11-30T08:11:34.263309377Z",
                   "name": "audit-w",
                   "runtime_mounts": [],
                   "status": "running",
@@ -12033,6 +12337,8 @@
           "create-b-from-template",
           "create-b-static-mcp",
           "create-c-clone",
+          "create-cl-clone",
+          "create-cm-mount",
           "create-cq-cred-required",
           "create-cr-cred",
           "create-e",
@@ -12040,7 +12346,10 @@
           "create-k-skills-readwrite",
           "create-m-mcp",
           "create-n-net",
+          "create-nh",
+          "create-ni",
           "create-ni-net-install",
+          "create-nj",
           "create-nk",
           "create-np",
           "create-nq",
@@ -12059,6 +12368,8 @@
           "exec-a-stdin",
           "exec-b-saved",
           "exec-c-commit",
+          "exec-cl-contents",
+          "exec-cm-owners",
           "exec-tty",
           "exec-tty-sized",
           "exec-w-mounts",
@@ -12068,10 +12379,12 @@
           "kit-compile-cred-echo",
           "kit-compile-json",
           "kit-compile-net",
+          "kit-compile-probe",
           "kit-compile-shortcut",
           "port-publish",
           "port-publish-multi",
           "probe-ab3-orphan-deny",
+          "probe-nh",
           "probe-nk",
           "probe-np-default",
           "probe-np-forms",
@@ -12089,12 +12402,15 @@
           "start-g",
           "start-i",
           "start-j",
+          "start-ns",
           "start-raw",
           "start-wc",
           "start-x",
           "verify-kit-add",
           "verify-m-mcp",
-          "verify-mixin"
+          "verify-mixin",
+          "verify-ni",
+          "verify-nj"
         ],
         "x-observed": true,
         "x-request-headers": {
@@ -12102,7 +12418,7 @@
             "application/json"
           ]
         },
-        "x-sample-count": 75
+        "x-sample-count": 87
       }
     },
     "/sandbox/{name}/stop": {
@@ -12137,21 +12453,21 @@
               "application/json": {
                 "example": {
                   "agent": "shell",
-                  "created_at": "2026-11-29T01:36:54+01:00",
+                  "created_at": "2026-11-30T09:04:13+01:00",
                   "effective_working_dir": "/home/agent/workspace",
                   "host_mounts": [],
-                  "id": "69daf326-2c01-4379-926c-d68ddff8c0a1",
+                  "id": "86135b3a-8c40-4795-930d-0732cca18294",
                   "labels": {
                     "com.docker.container.etc-hosts": "disabled",
                     "com.docker.container.fuse": "true",
                     "com.docker.sandbox.agent": "shell",
                     "com.docker.sandbox.agent-start-script": "sha256:dfb0220b00df4817e9fcd3281ce32c31732d2f19a3cca126ac25f8246184a04a",
                     "com.docker.sandbox.createdVersion": "v0.54.1",
-                    "com.docker.sandbox.kit-base-image": "sandbox-kit-assembled:f1f2bf639da5a346",
-                    "com.docker.sandbox.kit-base-template": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
-                    "com.docker.sandbox.kit-lock": "{\"version\":1,\"kits\":[{\"reference\":\"docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150\",\"digest\":\"sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada376616079…",
+                    "com.docker.sandbox.kit-base-image": "sandbox-kit-assembled:e572ea99f7914241",
+                    "com.docker.sandbox.kit-base-template": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
+                    "com.docker.sandbox.kit-lock": "{\"version\":1,\"kits\":[{\"reference\":\"docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0\",\"digest\":\"sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00…",
                     "com.docker.sandbox.kit-workspace-dir": "false",
-                    "com.docker.sandbox.kits": "[\"docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150\"]",
+                    "com.docker.sandbox.kits": "[\"docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0\"]",
                     "com.docker.sandbox.mount-snapshot": "v1:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                     "com.docker.sandbox.name": "audit-a",
                     "com.docker.sandbox.skillsReserved": "true",
@@ -12163,7 +12479,7 @@
                     "com.docker.sdk.lang": "go",
                     "docker/sandbox": "true"
                   },
-                  "last_used_at": "2026-11-29T00:37:18.677822176Z",
+                  "last_used_at": "2026-11-30T08:04:36.834170605Z",
                   "name": "audit-a",
                   "runtime_mounts": [],
                   "status": "stopped",
@@ -12309,12 +12625,12 @@
           "content": {
             "application/json": {
               "example": {
-                "docker_name_override": "audit-a-swap-623ebaad",
+                "docker_name_override": "audit-a-swap-2a6f14b5",
                 "kit_artifacts": [
                   {
                     "agentContext": "This is a plain shell sandbox on DHI: bash, git, apt, a Docker\nengine (compose/buildx) that sbx starts for you, curl, gh, jq,\nmake, and Python 3 with pip and uv. This kit ships no network\npolicy of it…",
                     "kitHubPublication": {
-                      "digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                      "digest": "sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                       "repository": "sbx/shell"
                     },
                     "kitUsage": {
@@ -12339,9 +12655,9 @@
                       ],
                       "schemaVersion": "3",
                       "sourceURL": "https://github.com/docker-hardened-images/definitions",
-                      "template": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150"
+                      "template": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0"
                     },
-                    "storageSource": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                    "storageSource": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                     "v3": {
                       "author": "Docker, Inc. https://docker.com",
                       "capabilities": [
@@ -12381,7 +12697,7 @@
                       "sourceUrl": "https://github.com/docker-hardened-images/definitions",
                       "version": "1.1.0"
                     },
-                    "v3Digest": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                    "v3Digest": "sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                     "v3Effective": {
                       "author": "Docker, Inc. https://docker.com",
                       "capabilities": [
@@ -12419,12 +12735,12 @@
                       "exec \"$@\"",
                       "… +1 more items"
                     ],
-                    "v3Reference": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                    "v3Reference": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                     "v3Selection": {
                       "capabilities": [
                         {
                           "source": {
-                            "kit": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                            "kit": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                             "path": "capabilities[0]"
                           },
                           "type": "com.docker.sandbox/sbx@1"
@@ -12436,7 +12752,7 @@
                           },
                           "optional": true,
                           "source": {
-                            "kit": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                            "kit": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                             "path": "capabilities[2]"
                           },
                           "type": "com.docker.sandbox/agent-context@2"
@@ -12455,7 +12771,7 @@
                           ],
                           "path": "capabilities[0]",
                           "source": {
-                            "kit": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                            "kit": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                             "path": "capabilities[0]"
                           }
                         },
@@ -12471,7 +12787,7 @@
                           ],
                           "path": "capabilities[2]",
                           "source": {
-                            "kit": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                            "kit": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                             "path": "capabilities[2]"
                           }
                         }
@@ -12492,7 +12808,7 @@
                             "capabilities[1]"
                           ],
                           "source": {
-                            "kit": "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                            "kit": "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                             "path": "capabilities[1]"
                           }
                         }
@@ -12594,7 +12910,7 @@
                   }
                 ],
                 "kit_refs": [
-                  "docker.io/sbx/shell@sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+                  "docker.io/sbx/shell@sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
                   "/tmp/docker-sandbox-audit-work/kits/audit-mixin-v3"
                 ]
               },
@@ -13617,9 +13933,9 @@
             "content": {
               "application/json": {
                 "example": {
-                  "committed_image_id": "sha256:bda01c3f3a2791570d1b89172587e3e7eb5cc5f7fa2c630a5ace16ba8105bea8",
-                  "container_id": "f2d9034fb35e7ce482705f57ce4a837244b923f489b0df9af7771f5711ea97aa",
-                  "docker_name": "audit-a-swap-623ebaad"
+                  "committed_image_id": "sha256:44171e77009e543ee313cf202b6313458e55edac78a4b962706141337fdf1e42",
+                  "container_id": "b9045a4b25548bd5905bdf79be6d077d7ae7d0da92bb0ed01b0439757c0e4323",
+                  "docker_name": "audit-a-swap-2a6f14b5"
                 },
                 "schema": {
                   "properties": {

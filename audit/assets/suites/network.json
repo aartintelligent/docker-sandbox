@@ -226,6 +226,139 @@
       "note": "whether the allow rules of the kits reopen their hosts under the deny of **"
     },
     {
+      "name": "create-ni",
+      "category": "network-install",
+      "mutates": true,
+      "args": [
+        "create",
+        "--name",
+        "audit-ni",
+        "--kit",
+        "{kits}/audit-mixin-net-deny-probe",
+        "--kit",
+        "{kits}/audit-mixin-net-probe",
+        "shell"
+      ],
+      "note": "a mixin that denies a dummy host at run time, and another whose install and startup commands request it, a host an HTTP rule could deny, and a control host"
+    },
+    {
+      "name": "verify-ni",
+      "category": "network-install",
+      "args": [
+        "exec",
+        "audit-ni",
+        "--",
+        "sh",
+        "-c",
+        "echo install; cat /home/agent/audit-net-probe-install.txt 2>&1; for i in $(seq 1 20); do [ -e /tmp/audit-net-probe-startup.txt ] && break; sleep 1; done; echo startup; cat /tmp/audit-net-probe-startup.txt 2>&1; echo exec; for h in audit-net-probe-denied.example.invalid audit-net-probe-http.example.invalid audit-net-probe-other.example.invalid; do printf '%s %s\\n' \"$h\" \"$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \"http://$h/path/x\")\"; done"
+      ],
+      "note": "the denied host answered 403 at install means that the run-time rules of a kit cover its install commands, 502 that they do not, 000 with proxy=unset that the install commands do not go through the proxy; the startup and exec lines are the same requests later"
+    },
+    {
+      "name": "policy-ls-ni",
+      "category": "network-install",
+      "args": [
+        "policy",
+        "ls",
+        "audit-ni"
+      ]
+    },
+    {
+      "name": "create-nj",
+      "category": "network-install",
+      "mutates": true,
+      "args": [
+        "create",
+        "--name",
+        "audit-nj",
+        "--kit",
+        "{kits}/audit-mixin-net-install-deny",
+        "--kit",
+        "{kits}/audit-mixin-net-probe",
+        "shell"
+      ],
+      "note": "the same host denied during installation instead: whether a mixin may deny a host to the install commands"
+    },
+    {
+      "name": "verify-nj",
+      "category": "network-install",
+      "args": [
+        "exec",
+        "audit-nj",
+        "--",
+        "sh",
+        "-c",
+        "echo install; cat /home/agent/audit-net-probe-install.txt 2>&1; for i in $(seq 1 20); do [ -e /tmp/audit-net-probe-startup.txt ] && break; sleep 1; done; echo startup; cat /tmp/audit-net-probe-startup.txt 2>&1; echo exec; for h in audit-net-probe-denied.example.invalid audit-net-probe-http.example.invalid audit-net-probe-other.example.invalid; do printf '%s %s\\n' \"$h\" \"$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \"http://$h/path/x\")\"; done"
+      ],
+      "note": "403 at install and 502 later: an install deny covers the install commands only"
+    },
+    {
+      "name": "policy-ls-nj",
+      "category": "network-install",
+      "args": [
+        "policy",
+        "ls",
+        "audit-nj"
+      ]
+    },
+    {
+      "name": "create-nh",
+      "category": "network-http",
+      "mutates": true,
+      "args": [
+        "create",
+        "--name",
+        "audit-nh",
+        "shell"
+      ]
+    },
+    {
+      "name": "allow-nh-http",
+      "category": "network-http",
+      "mutates": true,
+      "request": {
+        "method": "POST",
+        "path": "/policy/network/rules",
+        "body": {
+          "actions": [
+            {
+              "action": "http-allow",
+              "resources": [
+                "audit-net-http.example.invalid"
+              ],
+              "sandbox_id": "audit-nh",
+              "methods": [
+                "GET"
+              ],
+              "path": "/allowed/**"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "probe-nh",
+      "category": "network-http",
+      "args": [
+        "exec",
+        "audit-nh",
+        "--",
+        "sh",
+        "-c",
+        "for r in 'GET /allowed/x' 'GET /other/x' 'POST /allowed/x'; do set -- $r; printf '%s %s %s\\n' \"$1\" \"$2\" \"$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X \"$1\" \"http://audit-net-http.example.invalid$2\")\"; done"
+      ],
+      "note": "502 for every request: an HTTP allowance changes nothing while a global rule allows every host; 403 for the others: it narrows the host to its methods and path"
+    },
+    {
+      "name": "log-network-before-rm",
+      "category": "network-log",
+      "request": {
+        "method": "GET",
+        "path": "/policy/network/log"
+      },
+      "note": "the activity of the sandboxes of the suite, before their removal"
+    },
+    {
       "name": "rm-network-sandboxes",
       "category": "network",
       "mutates": true,
@@ -234,6 +367,9 @@
         "audit-np",
         "audit-nq",
         "audit-nk",
+        "audit-ni",
+        "audit-nj",
+        "audit-nh",
         "-f"
       ]
     },
@@ -245,6 +381,15 @@
         "ls"
       ],
       "note": "whether the rules go with their sandboxes"
+    },
+    {
+      "name": "log-network-after-rm",
+      "category": "network-log",
+      "request": {
+        "method": "GET",
+        "path": "/policy/network/log"
+      },
+      "note": "whether the activity of a sandbox stays once it is removed"
     }
   ]
 }

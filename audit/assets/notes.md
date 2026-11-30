@@ -337,6 +337,16 @@ Tested end to end with `assets/kits/audit-mixin-v3` (a v3 mixin with a
   `"name": "{{name}}"`, `images/NN.oci.tar`), cleans the daemon up, then verifies
   the package by replaying it through the socket alone. A package is tied to the
   sbx version (`compiled_with`): compile it again after an upgrade.
+- **Before the first start** (`kit-startup-order`, a package of the shell kit
+  and two probe mixins replayed through the socket): the creation answers
+  `201` with `"status": "running"`, and the sandbox takes an HTTP rule of its
+  own (`http-deny`, `http-deny-ns-stopped`) and a custom secret
+  (`push-ns-custom-secret-stopped`) before its first
+  `POST /sandbox/{name}/start`. The startup commands that start runs get both:
+  the host the rule denies is answered `403`, and the placeholder of the dummy
+  key reaches the echo service replaced (`verify-ns`, the same as an
+  execution once the sandbox runs). The CLI pushes its credentials before the
+  start too.
 
 ### Execution
 
@@ -366,6 +376,14 @@ Tested end to end with `assets/kits/audit-mixin-v3` (a v3 mixin with a
   offers an ed25519 host key; the socket is the only boundary. `sbx setup ssh`
   wires `sbx ssh proxy HOST` as that `ProxyCommand` in the configuration of
   the user (`ssh <sandbox>.sbx`).
+- **A connection that closes does not stop its process** (`exec-cut`): an
+  execution (`POST /sandbox/{name}/exec`), an attached command
+  (`exec/attach`) and an agent session, each cut 1 s in, go on: their
+  processes still run once their connections closed (`processes-after-cut`),
+  and each writes its marker at its end (`verify-cut`). No route of the
+  daemon stops a process: those of an execution are `exec`, `exec/{id}`,
+  `exec/{id}/resize` and `exec/attach`. The shell kit runs the arguments of
+  an agent session that start with a flag as `bash -l -c …`.
 
 ### Files
 
@@ -515,6 +533,23 @@ policy, and the proxy answers `502` for a host the policy lets through.
   sandbox reaches is only known from inside it.
 - An `http-allow` change without a `path` is refused in its result (`path must
   not be empty for "http-allow"`), measured by a program through the socket.
+- **Kit rules and install commands** (`network-install`). The run-time deny
+  of a mixin applies to the install commands of another mixin of the same
+  kit, which go through the proxy (`proxy=set`), as it does to its startup
+  commands and to executions: `403` at each (`verify-ni`). A deny in the
+  install phase of a mixin (`install.deny`) applies to the install commands
+  only: `403` at install, `502` at startup and later (`verify-nj`). The
+  activity log names its rule `kit:<name>:install:deny`; `policy ls` no
+  longer lists it once the sandbox is created (`policy-ls-nj`).
+- **An HTTP allowance under the global allow** (`network-http`): an
+  `http-allow` rule of a sandbox (`GET`, `/allowed/**`) changes nothing while
+  the global policy allows every host. Another path and another method on
+  the same host are let through as well (`502`, `probe-nh`).
+- **The activity log keeps removed sandboxes** (`network-log`): once the
+  sandboxes of the suite are removed, `GET /policy/network/log` still lists
+  their hosts, by `vm_name` (`log-network-after-rm`). A later sandbox of the
+  same name continues their counts: the `since` of `audit-nk` goes back to an
+  earlier run of the suite.
 
 ### Error answers (`errors` suite)
 
@@ -594,6 +629,17 @@ policy, and the proxy answers `502` for a host the policy lets through.
   (`POST /policy/network/rules`) right after the creation. `--profile` is
   `profile`; the daemon refuses an unknown one with a `400` (`profile "…" not
   found`), before creating anything.
+- **What a clone holds** (`clone-contents`): the commits of the repository
+  only. A staged file, a change not staged, an untracked file and an ignored
+  one are not in the clone, whose `git status` is clean, and a submodule is
+  registered but not checked out (`-<commit> sub`, an empty directory)
+  (`exec-cl-contents`). Git LFS is not measured: it needs `git-lfs` on the
+  host.
+- **Who owns the directories above a workspace**: above a clone, the agent
+  (`1000:1000`, `exec-cl-contents`); above a mounted workspace, root, its
+  direct parent aside (`0:0`, `exec-cm-owners`). A program that keeps its
+  files as the agent in one of the directories above a mounted workspace
+  cannot write there.
 
 ### Routes known but deliberately not exercised
 

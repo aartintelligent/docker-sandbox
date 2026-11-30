@@ -1,0 +1,20 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Audit mixin key probe
+description: Test mixin of the docker-sbx audit, whose startup command sends the placeholder of a dummy key to the echo service and records what it received, never the value.
+version: "0.1.0"
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: |
+            {
+              if [ -n "${AUDIT_PROBE_KEY:-}" ]; then echo "variable=set"; else echo "variable=unset"; fi
+              curl -sS -m 20 https://postman-echo.com/headers -H "x-api-key: ${AUDIT_PROBE_KEY:-}" | python3 -c "import hashlib, json, os, sys; h = json.load(sys.stdin)['headers'].get('x-api-key'); print('x-api-key=%s' % ('absent' if h is None else 'placeholder' if h == os.environ.get('AUDIT_PROBE_KEY') else 'replaced sha256:' + hashlib.sha256(h.encode()).hexdigest()[:16]))" || echo "x-api-key=error"
+            } > /tmp/audit-key-probe-startup.part 2>&1
+            mv /tmp/audit-key-probe-startup.part /tmp/audit-key-probe-startup.txt
+          user: agent
+          description: Records whether the proxy replaced the placeholder of a dummy key at start
+          env:
+            - AUDIT_PROBE_KEY

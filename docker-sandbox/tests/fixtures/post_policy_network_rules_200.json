@@ -26,7 +26,7 @@
               "udp"
             ],
             "resource": "audit-deny.example.com",
-            "rule_id": "6daf498a-6aba-4894-8b41-ee467d60dba4"
+            "rule_id": "72cf53a0-43da-49d3-a016-9b2b7a8a680b"
           }
         ],
         "resources": [
