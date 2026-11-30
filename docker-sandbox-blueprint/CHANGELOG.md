@@ -5,6 +5,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1](https://github.com/aartintelligent/docker-sandbox/compare/docker-sandbox-blueprint-v0.5.0...docker-sandbox-blueprint-v0.5.1) - 2026-11-30
+
+### Added
+
+- *(client)* let a program wait for the tasks its client runs to their end ([#108](https://github.com/aartintelligent/docker-sandbox/pull/108))
+
+### Documentation
+
+- *(audit)* measure what the crates left unmeasured, and document it ([#121](https://github.com/aartintelligent/docker-sandbox/pull/121))
+- *(blueprint)* keep to what the audit measured of the network rules ([#107](https://github.com/aartintelligent/docker-sandbox/pull/107))
+
+### Fixed
+
+- *(blueprint)* apply the HTTP rules and push the keys of a launch before its start ([#122](https://github.com/aartintelligent/docker-sandbox/pull/122))
+- *(blueprint)* carry a shutdown given up through to the removal of its sandbox ([#110](https://github.com/aartintelligent/docker-sandbox/pull/110))
+
 ## [0.5.0](https://github.com/aartintelligent/docker-sandbox/compare/docker-sandbox-blueprint-v0.4.0...docker-sandbox-blueprint-v0.5.0) - 2026-11-29
 
 ### Added

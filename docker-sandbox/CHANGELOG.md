@@ -5,6 +5,21 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1](https://github.com/aartintelligent/docker-sandbox/compare/v0.5.0...v0.5.1) - 2026-11-30
+
+### Added
+
+- *(client)* let clients share one Background ([#116](https://github.com/aartintelligent/docker-sandbox/pull/116))
+- *(client)* let a program wait for the tasks its client runs to their end ([#108](https://github.com/aartintelligent/docker-sandbox/pull/108))
+
+### Documentation
+
+- *(audit)* measure what the crates left unmeasured, and document it ([#121](https://github.com/aartintelligent/docker-sandbox/pull/121))
+
+### Fixed
+
+- *(blueprint)* apply the HTTP rules and push the keys of a launch before its start ([#122](https://github.com/aartintelligent/docker-sandbox/pull/122))
+
 ## [0.5.0](https://github.com/aartintelligent/docker-sandbox/compare/v0.4.0...v0.5.0) - 2026-11-29
 
 ### Added
