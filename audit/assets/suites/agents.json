@@ -97,6 +97,139 @@
       "note": "whether removing the sandbox removes its remote"
     },
     {
+      "name": "git-init-cl",
+      "category": "clone-contents",
+      "program": "git",
+      "args": ["init", "-q", "-b", "main", "{work}/clone-repo"],
+      "note": "a host repository holding every kind of change, to see what clone mode copies"
+    },
+    {
+      "name": "cl-gitignore",
+      "category": "clone-contents",
+      "program": "cp",
+      "args": ["{fixtures}/clone/gitignore", "{work}/clone-repo/.gitignore"]
+    },
+    {
+      "name": "cl-committed",
+      "category": "clone-contents",
+      "program": "cp",
+      "args": ["{fixtures}/probe.txt", "{work}/clone-repo/committed.txt"]
+    },
+    {
+      "name": "git-add-cl",
+      "category": "clone-contents",
+      "program": "git",
+      "args": ["-C", "{work}/clone-repo", "add", ".gitignore", "committed.txt"]
+    },
+    {
+      "name": "git-commit-cl",
+      "category": "clone-contents",
+      "program": "git",
+      "args": ["-C", "{work}/clone-repo", "-c", "user.name=audit", "-c", "user.email=audit@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "audit committed"]
+    },
+    {
+      "name": "git-init-cl-sub",
+      "category": "clone-contents",
+      "program": "git",
+      "args": ["init", "-q", "-b", "main", "{work}/clone-sub"],
+      "note": "a second repository, added as a submodule"
+    },
+    {
+      "name": "git-seed-cl-sub",
+      "category": "clone-contents",
+      "program": "git",
+      "args": ["-C", "{work}/clone-sub", "-c", "user.name=audit", "-c", "user.email=audit@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "audit submodule"]
+    },
+    {
+      "name": "git-submodule-cl",
+      "category": "clone-contents",
+      "program": "git",
+      "args": ["-C", "{work}/clone-repo", "-c", "protocol.file.allow=always", "submodule", "add", "-q", "{work}/clone-sub", "sub"]
+    },
+    {
+      "name": "git-commit-cl-sub",
+      "category": "clone-contents",
+      "program": "git",
+      "args": ["-C", "{work}/clone-repo", "-c", "user.name=audit", "-c", "user.email=audit@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "audit submodule"]
+    },
+    {
+      "name": "cl-staged",
+      "category": "clone-contents",
+      "program": "cp",
+      "args": ["{fixtures}/probe.txt", "{work}/clone-repo/staged.txt"]
+    },
+    {
+      "name": "git-add-cl-staged",
+      "category": "clone-contents",
+      "program": "git",
+      "args": ["-C", "{work}/clone-repo", "add", "staged.txt"],
+      "note": "a new file staged, not committed"
+    },
+    {
+      "name": "cl-modified",
+      "category": "clone-contents",
+      "program": "cp",
+      "args": ["{fixtures}/sbxenv.yaml", "{work}/clone-repo/committed.txt"],
+      "note": "a committed file changed, not staged"
+    },
+    {
+      "name": "cl-untracked",
+      "category": "clone-contents",
+      "program": "cp",
+      "args": ["{fixtures}/probe.txt", "{work}/clone-repo/untracked.txt"],
+      "note": "a file Git does not track"
+    },
+    {
+      "name": "cl-ignored",
+      "category": "clone-contents",
+      "program": "cp",
+      "args": ["{fixtures}/probe.txt", "{work}/clone-repo/ignored.txt"],
+      "note": "a file the .gitignore of the repository ignores"
+    },
+    {
+      "name": "create-cl-clone",
+      "category": "clone-contents",
+      "mutates": true,
+      "args": ["create", "--name", "audit-cl", "--clone", "shell", "{work}/clone-repo"]
+    },
+    {
+      "name": "exec-cl-contents",
+      "category": "clone-contents",
+      "args": ["exec", "audit-cl", "--", "sh", "-c", "pwd; echo status; git status --porcelain=v1 --ignored 2>&1; echo files; ls -A; echo committed; cat committed.txt; echo submodule; git submodule status 2>&1; ls -A sub 2>&1; echo owners; d=$(pwd); while [ \"$d\" != / ]; do stat -c '%u:%g %n' \"$d\"; d=$(dirname \"$d\"); done"],
+      "note": "what the clone holds of the staged, modified, untracked and ignored files and of the submodule, and who owns the directories above it, created by the sandbox; Git LFS is not measured, as it needs git-lfs on the host"
+    },
+    {
+      "name": "rm-cl",
+      "category": "clone-contents",
+      "mutates": true,
+      "args": ["rm", "audit-cl", "-f"]
+    },
+    {
+      "name": "git-init-cm",
+      "category": "clone-contents",
+      "program": "git",
+      "args": ["init", "-q", "-b", "main", "{work}/deep/mount-dir/repo"],
+      "note": "a repository three levels under the work directory, mounted instead of cloned"
+    },
+    {
+      "name": "create-cm-mount",
+      "category": "clone-contents",
+      "mutates": true,
+      "args": ["create", "--name", "audit-cm", "shell", "{work}/deep/mount-dir/repo"]
+    },
+    {
+      "name": "exec-cm-owners",
+      "category": "clone-contents",
+      "args": ["exec", "audit-cm", "--", "sh", "-c", "d=$(pwd); while [ \"$d\" != / ]; do stat -c '%u:%g %n' \"$d\"; d=$(dirname \"$d\"); done"],
+      "note": "who owns the directories above a mounted workspace, which the sandbox creates"
+    },
+    {
+      "name": "rm-cm",
+      "category": "clone-contents",
+      "mutates": true,
+      "args": ["rm", "audit-cm", "-f"]
+    },
+    {
       "name": "create-r",
       "category": "sessions",
       "mutates": true,

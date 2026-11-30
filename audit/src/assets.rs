@@ -8,6 +8,8 @@
 //! | `kits/audit-mixin-v3/` | Test mixin used by the `kits` suite and the live tests |
 //! | `kits/audit-mixin-{net,net-install,cred,cred-required,cred-echo,mcp,install-fail}/` | Test mixins of the `kits` suite: network rules, credentials, MCP gateway, a failing install command |
 //! | `kits/audit-mixin-net-{lock,extra}/` | Test mixins of the `network` suite: a deny of every host with one allowed, another host allowed |
+//! | `kits/audit-mixin-net-{probe,deny-probe,install-deny}/` | Test mixins of the `network` suite: install and startup commands that request dummy hosts, a deny of one of them at run time, the same deny during installation |
+//! | `kits/audit-mixin-key-probe/` | Test mixin of the `kits` suite: a startup command that sends the placeholder of a dummy key to the echo service |
 //! | `kits/audit-mixin-json{,-b,…,-l}/` | Test mixins written in the JSON subset of YAML, forged by `kit-forge` |
 //! | `fixtures/` | Input files of the scenarios (`{fixtures}`) |
 //! | `notes.md` | Hand-written observations, inserted into `API.md` |
@@ -61,6 +63,10 @@ const FIXTURES: &[(&str, &str)] = &[
         "data/values.txt",
         include_str!("../assets/fixtures/data/values.txt"),
     ),
+    (
+        "clone/gitignore",
+        include_str!("../assets/fixtures/clone/gitignore"),
+    ),
 ];
 
 /// Kit sources, relative to the kits directory.
@@ -104,6 +110,22 @@ const KITS: &[(&str, &str)] = &[
     (
         "audit-mixin-net-extra/spec.yaml",
         include_str!("../assets/kits/audit-mixin-net-extra/spec.yaml"),
+    ),
+    (
+        "audit-mixin-net-probe/spec.yaml",
+        include_str!("../assets/kits/audit-mixin-net-probe/spec.yaml"),
+    ),
+    (
+        "audit-mixin-net-deny-probe/spec.yaml",
+        include_str!("../assets/kits/audit-mixin-net-deny-probe/spec.yaml"),
+    ),
+    (
+        "audit-mixin-net-install-deny/spec.yaml",
+        include_str!("../assets/kits/audit-mixin-net-install-deny/spec.yaml"),
+    ),
+    (
+        "audit-mixin-key-probe/spec.yaml",
+        include_str!("../assets/kits/audit-mixin-key-probe/spec.yaml"),
     ),
     (
         "audit-mixin-json/spec.yaml",

@@ -80,11 +80,11 @@
         "applies_to": "sandbox:audit-s",
         "decision": "deny",
         "editable": true,
-        "id": "6daf498a-6aba-4894-8b41-ee467d60dba4",
+        "id": "72cf53a0-43da-49d3-a016-9b2b7a8a680b",
         "layer": "local",
-        "name": "6daf498a-6aba-4894-8b41-ee467d60dba4",
+        "name": "72cf53a0-43da-49d3-a016-9b2b7a8a680b",
         "origin": "scoped",
-        "policy_id": "84025dba-dac8-428e-b7f2-d4779a4af38b",
+        "policy_id": "bda6e596-232f-47ae-8a6d-889a404a6b52",
         "provenance": {
           "created_via": "added"
         },

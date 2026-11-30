@@ -545,6 +545,101 @@
       "note": "the terminal_size field of an agent session, which the CLI never sends: stty prints the size applied"
     },
     {
+      "name": "exec-cut",
+      "category": "exec-cut",
+      "expect_error": true,
+      "request": {
+        "method": "POST",
+        "path": "/sandbox/audit-a/exec",
+        "body": {
+          "cmd": [
+            "sh",
+            "-c",
+            "sleep 8; echo done > /tmp/audit-exec-cut.txt"
+          ]
+        },
+        "wait_ms": 1000
+      },
+      "note": "a synchronous execution whose connection closes 1 s in, before its process ends: no answer in time"
+    },
+    {
+      "name": "attach-cut",
+      "category": "exec-cut",
+      "request": {
+        "method": "POST",
+        "path": "/sandbox/audit-a/exec/attach",
+        "body": {
+          "cmd": [
+            "sh",
+            "-c",
+            "sleep 8; echo done > /tmp/audit-attach-cut.txt"
+          ],
+          "tty": false
+        },
+        "upgrade": "tcp",
+        "wait_ms": 1000
+      },
+      "note": "an attached execution whose stream closes 1 s in"
+    },
+    {
+      "name": "agent-cut",
+      "category": "exec-cut",
+      "request": {
+        "method": "POST",
+        "path": "/sandbox/audit-a/agent/session",
+        "body": {
+          "tty": false,
+          "args": [
+            "-c",
+            "sleep 8; echo done > /tmp/audit-agent-cut.txt"
+          ]
+        },
+        "upgrade": "tcp",
+        "wait_ms": 1000
+      },
+      "note": "an agent session whose stream closes 1 s in; the shell kit runs arguments that start with a flag after its default command"
+    },
+    {
+      "name": "processes-after-cut",
+      "category": "exec-cut",
+      "request": {
+        "method": "POST",
+        "path": "/sandbox/audit-a/exec",
+        "body": {
+          "cmd": [
+            "sh",
+            "-c",
+            "for p in /proc/[0-9]*; do tr '\\0' ' ' < \"$p/cmdline\" 2>/dev/null; echo; done | grep '[s]leep 8'; echo listed"
+          ]
+        }
+      },
+      "note": "the processes of the three connections that still run once they closed"
+    },
+    {
+      "name": "wait-after-cut",
+      "category": "exec-cut",
+      "program": "sleep",
+      "args": [
+        "10"
+      ]
+    },
+    {
+      "name": "verify-cut",
+      "category": "exec-cut",
+      "request": {
+        "method": "POST",
+        "path": "/sandbox/audit-a/exec",
+        "body": {
+          "cmd": [
+            "sh",
+            "-c",
+            "for f in exec attach agent; do printf '%s %s\\n' \"$f\" \"$(cat /tmp/audit-$f-cut.txt 2>/dev/null || echo absent)\"; done"
+          ]
+        }
+      },
+      "note": "done: the process ran to its end once its connection closed; absent: the daemon stopped it"
+    },
+    {
       "name": "debug-vm-post-metrics",
       "category": "debug",
       "request": {

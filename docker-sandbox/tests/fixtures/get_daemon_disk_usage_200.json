@@ -6,14 +6,103 @@
     "images": [
       {
         "containers": 0,
-        "created_at": "2026-11-27T02:45:19.063365449Z",
-        "id": "sha256:40426986ca4718a6258fd041252d4418a61518ccd6599458182977a8c8f1a660",
+        "created_at": "2026-11-29T20:27:48.748212213Z",
+        "id": "sha256:c5826864c2a7cca51615bb1dfedcabbf9619a43e5c4857a0e86e1949b0ad8c04",
         "names": [
-          "docker.io/sbx/claude:latest"
+          "docker.io/library/sbx-kit-src:spec-02e513fa8341"
         ],
         "shared_size": 0,
-        "size": 1583476092,
-        "unique_size": 1583476092
+        "size": 6830,
+        "unique_size": 6830
+      },
+      {
+        "containers": 0,
+        "created_at": "2026-11-29T20:27:48.492970387Z",
+        "id": "sha256:093822c9d8e2f2015f6f1152aa8847f7367f6d06e24f0602b614a52371f8c4c0",
+        "names": [
+          "docker.io/library/sbx-kit-src:spec-0cddaaa0f9a6"
+        ],
+        "shared_size": 0,
+        "size": 6721,
+        "unique_size": 6721
+      },
+      {
+        "containers": 0,
+        "created_at": "2026-11-29T20:27:48.630776346Z",
+        "id": "sha256:088b26f036c763a764b6416b064ca1fcdeeece1c6268e3c33f4fa0564f8472cf",
+        "names": [
+          "docker.io/library/sbx-kit-src:spec-249d25ccdca1"
+        ],
+        "shared_size": 0,
+        "size": 5853,
+        "unique_size": 5853
+      },
+      {
+        "containers": 0,
+        "created_at": "2026-11-29T05:46:31.22657795Z",
+        "id": "sha256:0fbcbde5a51e180c14b13d4a515fe62e51750487ededa9be69edc4ff8b9cb236",
+        "names": [
+          "docker.io/library/sbx-kit-src:spec-3fbea364348e"
+        ],
+        "shared_size": 0,
+        "size": 5819,
+        "unique_size": 5819
+      },
+      {
+        "containers": 0,
+        "created_at": "2026-11-29T05:46:56.416890158Z",
+        "id": "sha256:bdfb25f153874769f527ae26f75c6507666140b1ec766896d44ca34e773ba064",
+        "names": [
+          "docker.io/library/sbx-kit-src:spec-718d2958f384"
+        ],
+        "shared_size": 0,
+        "size": 6411,
+        "unique_size": 6411
+      },
+      {
+        "containers": 0,
+        "created_at": "2026-11-29T05:46:44.869116969Z",
+        "id": "sha256:09a544b55a0d2f7d4dce6a11506e8ef759f8e17a727c1dddfbe3497b8ca0fb84",
+        "names": [
+          "docker.io/library/sbx-kit-src:spec-8681a032b00a"
+        ],
+        "shared_size": 0,
+        "size": 6584,
+        "unique_size": 6584
+      },
+      {
+        "containers": 0,
+        "created_at": "2026-11-29T05:46:50.208390196Z",
+        "id": "sha256:a6a0c6e12e7aee0d2315fdfd22c7642479d0cb7eace913001717815e89b7118e",
+        "names": [
+          "docker.io/library/sbx-kit-src:spec-d575b9a5daa6"
+        ],
+        "shared_size": 0,
+        "size": 5713,
+        "unique_size": 5713
+      },
+      {
+        "containers": 0,
+        "created_at": "2026-11-29T05:47:02.757423893Z",
+        "id": "sha256:5bcd92377fd23b82223a8536357c86c3c5f61f9726e8ccafa7c5b88f7af4dd1f",
+        "names": [
+          "docker.io/library/sbx-kit-src:spec-d734bc02e41d"
+        ],
+        "shared_size": 0,
+        "size": 6839,
+        "unique_size": 6839
+      },
+      {
+        "containers": 0,
+        "created_at": "2026-11-27T02:45:19.063365449Z",
+        "id": "sha256:86f06a685236bdc48ffbb141dba95de78ec44580d58bd5aaadcd884077a29701",
+        "names": [
+          "docker.io/sbx/claude:latest",
+          "docker.io/sbx/claude@sha256:86f06a685236bdc48ffbb141dba95de78ec44580d58bd5aaadcd884077a29701"
+        ],
+        "shared_size": 0,
+        "size": 1583475677,
+        "unique_size": 1583475677
       },
       {
         "containers": 0,
@@ -95,13 +184,13 @@
       {
         "containers": 0,
         "created_at": "2026-11-27T22:35:55.094917809Z",
-        "id": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+        "id": "sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
         "names": [
           "docker.io/sbx/shell:latest"
         ],
         "shared_size": 0,
-        "size": 1022386176,
-        "unique_size": 1022386176
+        "size": 1022385255,
+        "unique_size": 1022385255
       },
       {
         "containers": 0,
@@ -129,9 +218,9 @@
     "summaries": [
       {
         "active": 0,
-        "reclaimable": 14612962573,
-        "size": 14612962573,
-        "total_count": 11,
+        "reclaimable": 14613012007,
+        "size": 14613012007,
+        "total_count": 19,
         "type": "Images"
       },
       {

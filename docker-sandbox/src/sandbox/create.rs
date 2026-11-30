@@ -174,7 +174,9 @@ impl CreateRequest {
     /// Bind-mounts the host directory `dir` as workspace, read-write, at the
     /// same path inside the sandbox: the agent changes the files of the host.
     /// Give its real absolute path, as `std::fs::canonicalize` returns it: a
-    /// `..` in it names nothing inside the sandbox.
+    /// `..` in it names nothing inside the sandbox. The directories above it
+    /// that the sandbox creates belong to root, its direct parent aside: the
+    /// agent cannot write in them.
     #[must_use]
     pub fn with_workspace(mut self, dir: impl Into<String>) -> Self {
         self.workspace = Some(dir.into());
@@ -207,6 +209,10 @@ impl CreateRequest {
     /// as `sbx create --clone` does: the repository is mounted read-only at
     /// `/run/sandbox/source`, the clone sits at its path, on the ref checked
     /// out on the host, and the commits of the agent stay in the sandbox.
+    /// The clone holds the commits of the repository only: changes not
+    /// committed, staged or not, untracked and ignored files are left out, and
+    /// a submodule is not checked out. The directories above it belong to
+    /// the agent.
     ///
     /// The CLI brings them back with `git fetch sandbox-<name>`, through a
     /// remote it adds to the host repository: `git upload-pack` run in the

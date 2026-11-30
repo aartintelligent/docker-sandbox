@@ -7,14 +7,14 @@
       "bash",
       "-l"
     ],
-    "created_at": "2026-11-28T14:44:40.681804371Z",
+    "created_at": "2026-11-28T17:28:15Z",
     "entrypoint": [
       "bash",
       "-c",
       "exec \"$@\"",
       "bash"
     ],
-    "id": "sha256:c20d4b0e5cd1c3d71513f5bb252d2616eaf2bcf0eb8ada3766160794ee3bf150",
+    "id": "sha256:c7879526bf4198df93ba9adcd000225592d161bc831f310989adb00aaa267ff0",
     "user": "1000"
   },
   "route": "/docker/images/inspect",

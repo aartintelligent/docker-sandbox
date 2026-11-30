@@ -2348,6 +2348,161 @@
       "note": "sbx rm pushes no credential"
     },
     {
+      "name": "kit-compile-probe",
+      "category": "kit-startup-order",
+      "mutates": true,
+      "program": "{audit}",
+      "args": [
+        "kit-compile",
+        "{kits}/audit-mixin-net-probe",
+        "{kits}/audit-mixin-key-probe",
+        "--out",
+        "{work}/kit-package-probe"
+      ],
+      "note": "the network and key probes compiled with the shell kit, replayed through the socket as a program launches a sandbox"
+    },
+    {
+      "name": "load-probe-source-0",
+      "category": "kit-startup-order",
+      "mutates": true,
+      "request": {
+        "method": "POST",
+        "path": "/docker/images/load",
+        "body_file": "{work}/kit-package-probe/images/00.oci.tar"
+      }
+    },
+    {
+      "name": "load-probe-source-1",
+      "category": "kit-startup-order",
+      "mutates": true,
+      "request": {
+        "method": "POST",
+        "path": "/docker/images/load",
+        "body_file": "{work}/kit-package-probe/images/01.oci.tar"
+      }
+    },
+    {
+      "name": "create-ns",
+      "category": "kit-startup-order",
+      "mutates": true,
+      "request": {
+        "method": "POST",
+        "path": "/sandbox",
+        "body_file": "{work}/kit-package-probe/create-body.json",
+        "replace": {
+          "\"name\": \"{{name}}\"": "\"name\": \"audit-ns\", \"environment\": {\"AUDIT_PROBE_KEY\": \"sbx-cs-auditprobe0123\"}"
+        }
+      },
+      "note": "created through the socket and not started, the variable of a dummy key holding its placeholder"
+    },
+    {
+      "name": "http-deny-ns-stopped",
+      "category": "kit-startup-order",
+      "mutates": true,
+      "request": {
+        "method": "POST",
+        "path": "/policy/network/rules",
+        "body": {
+          "actions": [
+            {
+              "action": "http-deny",
+              "resources": [
+                "audit-net-probe-http.example.invalid"
+              ],
+              "sandbox_id": "audit-ns",
+              "methods": [
+                "GET"
+              ],
+              "path": "/**"
+            }
+          ]
+        }
+      },
+      "note": "an HTTP rule applied before the first start: whether the daemon takes it for a sandbox that never ran"
+    },
+    {
+      "name": "push-ns-custom-secret-stopped",
+      "category": "kit-startup-order",
+      "request": {
+        "method": "POST",
+        "path": "/sandbox/audit-ns/credentials",
+        "body": {
+          "custom_secrets": [
+            {
+              "env_name": "AUDIT_PROBE_KEY",
+              "sentinel": "sbx-cs-auditprobe0123",
+              "target": "postman-echo.com",
+              "targets": [
+                "postman-echo.com"
+              ],
+              "value": "audit-probe-dummy-value-not-a-secret"
+            }
+          ]
+        }
+      },
+      "note": "a dummy custom secret pushed before the first start, for the echo service only"
+    },
+    {
+      "name": "session-hold-ns",
+      "category": "kit-startup-order",
+      "request": {
+        "method": "GET",
+        "path": "/sandbox/audit-ns/session",
+        "hold": "audit-ns"
+      }
+    },
+    {
+      "name": "start-ns",
+      "category": "kit-startup-order",
+      "request": {
+        "method": "POST",
+        "path": "/sandbox/audit-ns/start",
+        "body": {}
+      },
+      "note": "the first start, which runs the startup commands"
+    },
+    {
+      "name": "verify-ns",
+      "category": "kit-startup-order",
+      "request": {
+        "method": "POST",
+        "path": "/sandbox/audit-ns/exec",
+        "body": {
+          "cmd": [
+            "sh",
+            "-c",
+            "for i in $(seq 1 30); do [ -e /tmp/audit-net-probe-startup.txt ] && [ -e /tmp/audit-key-probe-startup.txt ] && break; sleep 1; done; echo startup; cat /tmp/audit-net-probe-startup.txt /tmp/audit-key-probe-startup.txt 2>&1; echo exec; for h in audit-net-probe-denied.example.invalid audit-net-probe-http.example.invalid audit-net-probe-other.example.invalid; do printf '%s %s\\n' \"$h\" \"$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \"http://$h/path/x\")\"; done; curl -sS -m 20 https://postman-echo.com/headers -H \"x-api-key: $AUDIT_PROBE_KEY\" | python3 -c \"import hashlib, json, os, sys; h = json.load(sys.stdin)['headers'].get('x-api-key'); print('x-api-key=%s' % ('absent' if h is None else 'placeholder' if h == os.environ['AUDIT_PROBE_KEY'] else 'replaced sha256:' + hashlib.sha256(h.encode()).hexdigest()[:16]))\""
+          ]
+        }
+      },
+      "note": "at start, audit-net-probe-http answered 403 means that an HTTP rule applied before the start covers the startup commands, and x-api-key=replaced that a key pushed before the start does; the exec lines are the same requests once the sandbox runs"
+    },
+    {
+      "name": "policy-ls-ns",
+      "category": "kit-startup-order",
+      "args": [
+        "policy",
+        "ls",
+        "audit-ns"
+      ]
+    },
+    {
+      "name": "session-release-ns",
+      "category": "kit-startup-order",
+      "release": "audit-ns"
+    },
+    {
+      "name": "rm-ns",
+      "category": "kit-startup-order",
+      "mutates": true,
+      "args": [
+        "rm",
+        "audit-ns",
+        "-f"
+      ],
+      "note": "the rule and the secret go with the sandbox"
+    },
+    {
       "name": "create-if-install-fail",
       "category": "kit-capabilities",
       "mutates": true,
