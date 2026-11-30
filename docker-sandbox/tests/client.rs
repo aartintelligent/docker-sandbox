@@ -19,7 +19,7 @@ use docker_sandbox::mcp::Mcp;
 use docker_sandbox::policy::Policy;
 use docker_sandbox::prompt::Prompts;
 use docker_sandbox::sandbox::{Sandbox, Sandboxes, SessionGuard};
-use docker_sandbox::{Client, Error, SOCKET_ENV, VersionPolicy};
+use docker_sandbox::{Background, Client, Error, SOCKET_ENV, VersionPolicy};
 use serde_json::json;
 use support::{FakeDaemon, Reply, connect};
 
@@ -316,6 +316,7 @@ fn assert_send<T: Send>(_: &T) {}
 #[test]
 fn handles_are_owned_and_shareable() {
     assert_shareable::<Client>();
+    assert_shareable::<Background>();
     assert_shareable::<Daemon>();
     assert_shareable::<Sandboxes>();
     assert_shareable::<Sandbox>();
@@ -343,6 +344,7 @@ async fn operations_are_send_futures() {
     assert_send(&sandbox.allow_hosts(["example.com"]));
     assert_send(&client.sandboxes().list());
     assert_send(&client.events().subscribe());
+    assert_send(&client.background().wait());
     assert_send(&client.images().pull("x"));
 
     // A handle moves into a task without borrowing the client.

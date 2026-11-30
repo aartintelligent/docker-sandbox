@@ -5,6 +5,7 @@
 //! and the handles it gives ([`Sandbox`], [`Daemon`], [`Images`], …) own a clone
 //! of it, so that they can be stored in structures and moved into tasks.
 
+mod background;
 mod builder;
 mod socket;
 mod version;
@@ -12,6 +13,7 @@ mod version;
 use std::path::Path;
 use std::sync::Arc;
 
+pub use self::background::Background;
 pub use self::builder::ClientBuilder;
 pub use self::socket::{SOCKET_ENV, default_socket_path};
 pub use self::version::{
@@ -56,6 +58,8 @@ struct Inner {
     transport: Transport,
     /// Health reported when the client connected.
     health: Health,
+    /// The tasks it runs to their end, whatever their callers do.
+    background: Background,
 }
 
 impl Client {
@@ -83,6 +87,14 @@ impl Client {
     #[must_use]
     pub fn health(&self) -> &Health {
         &self.inner.health
+    }
+
+    /// The tasks this client runs to their end whatever their callers do:
+    /// creations given up, and the cleanups of the crates built on this one.
+    /// A program waits for them before it exits ([`Background::wait`]).
+    #[must_use]
+    pub fn background(&self) -> &Background {
+        &self.inner.background
     }
 
     /// Daemon-wide operations: health, settings, log levels, disk usage.

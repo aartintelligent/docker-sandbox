@@ -16,7 +16,10 @@
 //! launch runs in a task of its own: a launch abandoned on the way, its
 //! future dropped by a timeout, a `select!` or Ctrl-C, still removes the
 //! sandbox it created, by its id, kept by the spec or not, as nobody is left
-//! to look inside. Before, the creation does the same for itself.
+//! to look inside. Before, the creation does the same for itself. That task
+//! is one of the `Client::background` tasks of the client, which a program
+//! waits for before it exits: a runtime that ends drops it halfway, and the
+//! sandbox stays.
 
 mod lease;
 mod report;
@@ -188,7 +191,7 @@ impl SandboxSpec {
         // The sandbox exists: the rest runs in a task of its own, which
         // removes the sandbox when nobody waits for the launch any longer.
         let (answer, answered) = oneshot::channel();
-        tokio::spawn(finish(Finish {
+        client.background().spawn(finish(Finish {
             sandbox: sandbox.clone(),
             id: created.id.clone(),
             keep: self.keep_on_failure,

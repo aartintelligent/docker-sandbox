@@ -314,6 +314,40 @@ async fn a_creation_given_up_before_its_answer_deletes_its_sandbox() {
 }
 
 #[tokio::test]
+async fn a_program_waits_for_the_creations_it_gave_up() {
+    let daemon = FakeDaemon::builder()
+        .route(
+            "POST",
+            "/sandbox",
+            creation_stream().with_body_after(Duration::from_millis(300)),
+        )
+        .route("DELETE", "/sandbox/job-42", Reply::empty(204))
+        .start();
+    let client = connect(&daemon).await;
+    let background = client.background();
+    assert_eq!(background.pending(), 0);
+    let given_up = tokio::time::timeout(
+        Duration::from_millis(100),
+        client.sandboxes().create(&request()),
+    )
+    .await;
+    assert!(given_up.is_err(), "the creation was still running");
+    // The creation goes on in a task of the client, which deletes its
+    // sandbox: the wait ends once it did.
+    assert_eq!(background.pending(), 1);
+    tokio::time::timeout(Duration::from_secs(5), background.wait())
+        .await
+        .unwrap();
+    assert_eq!(background.pending(), 0);
+    let deleted: Vec<_> = daemon
+        .requests()
+        .into_iter()
+        .filter(|r| r.method == "DELETE")
+        .collect();
+    assert_eq!(deleted.len(), 1, "deleted before the wait ended");
+}
+
+#[tokio::test]
 async fn a_creation_stream_dropped_before_its_result_deletes_its_sandbox() {
     let daemon = FakeDaemon::builder()
         .route(

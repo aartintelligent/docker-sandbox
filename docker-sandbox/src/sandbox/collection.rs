@@ -4,8 +4,9 @@
 //! result, as a dropped future closes it, but keeps the network rules of its
 //! kits, which no route removes and which the next sandbox of that name gets
 //! (`audit/assets/notes.md`, "Creation"). A creation is therefore read to its
-//! end in a task of its own, and the sandbox it made is deleted, its rules
-//! with it, when nobody took its result.
+//! end in a task of its own, one of the [`Background`](crate::Background)
+//! tasks of its client, and the sandbox it made is deleted, its rules with
+//! it, when nobody took its result.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -78,8 +79,9 @@ impl Sandboxes {
     /// creation up halfway, which would leave the network rules of its kits to
     /// the next sandbox of that name: the creation goes on to its end, then
     /// the sandbox it made is deleted, its rules with it. A sandbox of that
-    /// name the request did not make (`409`) is never touched. A program that
-    /// ends before the creation does still leaves those rules.
+    /// name the request did not make (`409`) is never touched. That task is
+    /// one of the [`Client::background`] tasks: a program that ends before it
+    /// does, without waiting for them, still leaves those rules.
     ///
     /// # Errors
     ///
@@ -116,7 +118,8 @@ impl Sandboxes {
     /// library reads it to its end whatever the caller does: dropping the
     /// stream, or the future that returns it, before taking the result lets
     /// the creation finish, then deletes the sandbox it made, as
-    /// [`Sandboxes::create`] does.
+    /// [`Sandboxes::create`] does. The task counts among the
+    /// [`Client::background`] tasks until the stream is dropped.
     ///
     /// ```no_run
     /// use docker_sandbox::sandbox::{CreateEvent, CreateRequest, Created};
@@ -149,7 +152,7 @@ impl Sandboxes {
         let (items, received) = mpsc::unbounded_channel();
         let taken = Arc::new(AtomicUsize::new(0));
         let stream = NdjsonStream::relayed(received, Arc::clone(&taken));
-        tokio::spawn(relay_creation(Relay {
+        self.client.background().spawn(relay_creation(Relay {
             client: self.client.clone(),
             name,
             request,

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::version::{self, VersionPolicy};
-use super::{Client, Inner, default_socket_path};
+use super::{Background, Client, Inner, default_socket_path};
 use crate::daemon::Health;
 use crate::error::{Error, Result};
 use crate::transport::{Request, Transport};
@@ -109,7 +109,11 @@ impl ClientBuilder {
             .await?;
         version::check(&health.api_version, self.version_policy)?;
         Ok(Client {
-            inner: Arc::new(Inner { transport, health }),
+            inner: Arc::new(Inner {
+                transport,
+                health,
+                background: Background::new(),
+            }),
         })
     }
 }

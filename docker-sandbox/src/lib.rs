@@ -141,8 +141,8 @@ pub mod sandbox;
 mod transport;
 
 pub use client::{
-    ApiVersion, Client, ClientBuilder, InvalidApiVersion, SOCKET_ENV, SUPPORTED_API, VersionPolicy,
-    VersionRange, default_socket_path,
+    ApiVersion, Background, Client, ClientBuilder, InvalidApiVersion, SOCKET_ENV, SUPPORTED_API,
+    VersionPolicy, VersionRange, default_socket_path,
 };
 pub use error::{ApiError, Error, Result};
 pub use transport::NdjsonStream;
