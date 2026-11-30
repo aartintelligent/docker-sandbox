@@ -66,8 +66,10 @@ crossterm = "0.29"
 # used by every MCP example. `common` adds the streamable HTTP server, and
 # `mcp-client` the client over streamable HTTP with reqwest — no TLS: the
 # gateway of a sandbox is plain HTTP, and a static musl build needs no C
-# library.
-rmcp = { version = "3.11", default-features = false, features = [
+# library. From 3.12, `chrono` is a default feature of its own, left out with
+# the others: no example needs dates, and `chrono` is unmaintained
+# (RUSTSEC-2026-0543).
+rmcp = { version = "3.12", default-features = false, features = [
     "macros",
     "server",
     "transport-io",
