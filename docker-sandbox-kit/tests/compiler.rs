@@ -97,7 +97,7 @@ fn daemon(created: bool) -> FakeDaemon {
 /// outlives the compilation timeout, `silent` exits without creating
 /// anything. Any other base loads a kit image and creates the sandbox through
 /// the socket the compiler points the CLI at, the CLI arguments recorded in
-/// the creation request.
+/// the creation request; `late` does so after half a second.
 #[tokio::test]
 async fn fake_sbx() {
     if !support::is_helper(FAKE_SBX) {
@@ -117,6 +117,9 @@ async fn fake_sbx() {
         "slow" => tokio::time::sleep(Duration::from_secs(30)).await,
         "silent" => {}
         base => {
+            if base == "late" {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            }
             let name = args.iter().skip_while(|arg| *arg != "--name").nth(1);
             // The descriptor of each mixin given as a directory, as the CLI
             // reads it while it compiles.
@@ -186,6 +189,51 @@ async fn compositions_compile_into_packages() {
         .map(|r| json!(r.path()))
         .collect();
     assert_eq!(deletions, [json!(format!("/sandbox/{}", args[3]))]);
+}
+
+#[tokio::test]
+async fn a_compilation_given_up_lets_the_cli_finish_then_removes_its_sandbox() {
+    let _serial = SERIAL.lock().await;
+    let dir = tempfile::tempdir().unwrap();
+    let daemon = daemon(true);
+    let client = connect(&daemon).await;
+    let compiler = KitCompiler::new(
+        fake_sbx_in(dir.path()),
+        client.clone(),
+        dir.path().join("work"),
+    )
+    .with_timeout(Duration::from_secs(60));
+    let job = CompileJob::new("late", dir.path().join("package"));
+
+    // Given up before the CLI creates its sandbox: killed then, it would
+    // leave the rules of its kits.
+    let given_up = tokio::time::timeout(Duration::from_millis(100), compiler.compile(&job)).await;
+    assert!(given_up.is_err(), "the CLI was still running");
+    tokio::time::timeout(Duration::from_secs(30), client.background().wait())
+        .await
+        .unwrap();
+    let sent = |method: &str| -> Vec<String> {
+        daemon
+            .requests()
+            .iter()
+            .filter(|r| r.method == method && r.path().starts_with("/sandbox"))
+            .map(|r| r.path().to_owned())
+            .collect()
+    };
+    assert_eq!(
+        sent("POST"),
+        ["/sandbox"],
+        "the CLI went on to its creation"
+    );
+    let deleted = sent("DELETE");
+    assert!(
+        deleted.len() == 1 && deleted[0].starts_with("/sandbox/sbx-kit-compile-"),
+        "{deleted:?}"
+    );
+    assert!(
+        !dir.path().join("package").exists(),
+        "no package is written for nobody"
+    );
 }
 
 #[cfg(feature = "forge")]

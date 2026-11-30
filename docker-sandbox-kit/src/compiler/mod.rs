@@ -26,6 +26,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::process::Command;
+use tokio::sync::oneshot;
 
 use self::proxy::{CaptureProxy, CaptureRules, CapturedRequest};
 use crate::error::{Error, Result};
@@ -201,9 +202,16 @@ impl KitCompiler {
     /// Compiles `job` and saves the package to `job.output`, as
     /// [`KitPackage::save`] saves any package, replacing one already there.
     ///
-    /// The throw-away sandbox is removed whatever happens. The kit images the
-    /// CLI built are kept: they are the cache that sandboxes of this
-    /// composition reuse.
+    /// The throw-away sandbox is removed once the CLI ends, whether it
+    /// succeeded or not. The kit images the CLI built are kept: they are the
+    /// cache that sandboxes of this composition reuse.
+    ///
+    /// The compilation runs in a task of the client
+    /// ([`Client::background`]): dropping the future, on a timeout or a
+    /// cancellation, lets the CLI finish, within the timeout of the
+    /// compiler, as a CLI killed during its creation would leave the network
+    /// rules of its kits to a name no sandbox takes again. The throw-away
+    /// sandbox is then removed, and no package is written.
     ///
     /// # Errors
     ///
@@ -212,6 +220,29 @@ impl KitCompiler {
     /// exceeds the timeout, and [`Error::Client`] ([`docker_sandbox::Error::Package`]) when the package cannot be
     /// written.
     pub async fn compile(&self, job: &CompileJob) -> Result<KitPackage> {
+        let (answer, answered) = oneshot::channel();
+        let compiler = self.clone();
+        let job = job.clone();
+        self.client.background().spawn(async move {
+            let saved = match compiler.compiled(&job).await {
+                // Nobody waits for the package any longer: it is not written.
+                Ok(_) if answer.is_closed() => return,
+                Ok(package) => package.save(&job.output).map_err(Error::from),
+                Err(error) => Err(error),
+            };
+            let _ = answer.send(saved);
+        });
+        // Only a task that panicked, or a runtime shutting down, sends nothing.
+        let gone = docker_sandbox::Error::Failed {
+            operation: "kit compilation",
+            message: "the task of the compilation ended without an answer".to_owned(),
+        };
+        answered.await.unwrap_or(Err(Error::Client(gone)))
+    }
+
+    /// Runs the CLI on `job` and returns the package it captured, built in
+    /// memory and not yet saved, the throw-away sandbox removed.
+    async fn compiled(&self, job: &CompileJob) -> Result<KitPackage> {
         static COUNTER: AtomicU64 = AtomicU64::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         let sandbox = format!("sbx-kit-compile-{}-{n}", std::process::id());
@@ -244,12 +275,11 @@ impl KitCompiler {
         ran?;
 
         let health = self.client.health();
-        let package = build_package(
+        build_package(
             job,
             &captured,
             &json!({ "sbx": health.version, "api_version": health.api_version }),
-        )?;
-        package.save(&job.output).map_err(Error::from)
+        )
     }
 
     /// Runs `sbx create` for `job`, its mixins described in code written into
