@@ -5,21 +5,37 @@
 //! requests matching the capture rules are buffered and recorded before being
 //! forwarded. Connection upgrades are not supported (sandbox creation does not
 //! use them).
+//!
+//! The creation is carried to its end even when the CLI goes away, killed by
+//! the timeout of the compiler: cut short, the daemon would give it up and keep
+//! the network rules of its kits under the name of the throw-away sandbox,
+//! which no sandbox takes again (`audit/assets/notes.md`, "Creation"). A task
+//! of its own reads the answer of the daemon to its end, and
+//! [`CaptureProxy::finish`] waits for it, so that the sandbox it made can be
+//! removed.
 
 use std::convert::Infallible;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
 
 use bytes::Bytes;
+use docker_sandbox::Background;
 use http_body_util::combinators::BoxBody;
 use http_body_util::{BodyExt, Full};
-use hyper::body::Incoming;
+use hyper::body::{Body, Frame, Incoming};
 use hyper::service::service_fn;
 use hyper::{Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
 use tokio::net::{UnixListener, UnixStream};
-use tokio::sync::oneshot;
+use tokio::sync::{mpsc, oneshot};
+
+/// Requests carried to their end once the CLI goes away: `(method, exact
+/// path)`. The creation only: a session, whose stream never ends, would never
+/// let the proxy finish.
+const CARRIED: &[(&str, &str)] = &[("POST", "/sandbox")];
 
 type ProxyBody = BoxBody<Bytes, hyper::Error>;
 type BoxError = Box<dyn std::error::Error + Send + Sync>;
@@ -42,6 +58,9 @@ pub(crate) struct CaptureProxy {
     captured: Arc<Mutex<Vec<CapturedRequest>>>,
     /// Ends the accept loop when dropped, with the proxy.
     _stop: oneshot::Sender<()>,
+    /// The creations carried to their end, which [`CaptureProxy::finish`]
+    /// waits for.
+    relays: Background,
 }
 
 #[derive(Debug)]
@@ -49,6 +68,15 @@ struct Shared {
     upstream: PathBuf,
     rules: CaptureRules,
     captured: Arc<Mutex<Vec<CapturedRequest>>>,
+    /// The tasks that carry the creations to their end.
+    relays: Background,
+}
+
+/// The body of an answer relayed by a task of its own, frame after frame:
+/// dropped, it leaves the task reading the rest from the daemon.
+struct Relayed {
+    /// The frames the task reads, then `None` once the daemon ends the body.
+    frames: mpsc::UnboundedReceiver<Result<Frame<Bytes>, hyper::Error>>,
 }
 
 impl CaptureProxy {
@@ -63,10 +91,12 @@ impl CaptureProxy {
         std::fs::set_permissions(&listen, std::fs::Permissions::from_mode(0o600))?;
 
         let captured = Arc::new(Mutex::new(Vec::new()));
+        let relays = Background::new();
         let shared = Arc::new(Shared {
             upstream,
             rules,
             captured: Arc::clone(&captured),
+            relays: relays.clone(),
         });
         let (stop, mut stopped) = oneshot::channel::<()>();
         tokio::spawn(async move {
@@ -85,6 +115,7 @@ impl CaptureProxy {
             socket: listen,
             captured,
             _stop: stop,
+            relays,
         })
     }
 
@@ -93,12 +124,20 @@ impl CaptureProxy {
         &self.socket
     }
 
-    /// Stops the proxy and returns the captured requests, in arrival order.
-    pub(crate) fn finish(self) -> Vec<CapturedRequest> {
-        let _ = std::fs::remove_file(&self.socket);
+    /// Stops the proxy, waits for the creations it carries to end, and
+    /// returns the captured requests, in arrival order.
+    pub(crate) async fn finish(self) -> Vec<CapturedRequest> {
+        let Self {
+            socket,
+            captured,
+            _stop: stop,
+            relays,
+        } = self;
+        drop(stop);
+        let _ = std::fs::remove_file(&socket);
+        relays.wait().await;
         std::mem::take(
-            &mut *self
-                .captured
+            &mut *captured
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner),
         )
@@ -165,16 +204,60 @@ async fn try_forward(
         body.boxed()
     };
 
+    let carried = CARRIED
+        .iter()
+        .any(|(method, path)| parts.method.as_str() == *method && parts.uri.path() == *path);
     let stream = UnixStream::connect(&shared.upstream).await?;
     let (mut sender, connection) =
         hyper::client::conn::http1::handshake::<_, ProxyBody>(TokioIo::new(stream)).await?;
     // The driver hands its errors to the request or the response body
     // waiting on it, which report them; its own result adds nothing.
     tokio::spawn(connection);
-    let response = sender
-        .send_request(Request::from_parts(parts, body))
-        .await?;
-    Ok(response.map(BodyExt::boxed))
+    let request = Request::from_parts(parts, body);
+    if !carried {
+        let response = sender.send_request(request).await?;
+        return Ok(response.map(BodyExt::boxed));
+    }
+
+    // The exchange runs in a task of its own, which the CLI going away does
+    // not drop: it reads the answer of the daemon to its end.
+    let (head, answered) = oneshot::channel();
+    let (frames, received) = mpsc::unbounded_channel();
+    shared.relays.spawn(async move {
+        let response = match sender.send_request(request).await {
+            Ok(response) => response,
+            Err(error) => {
+                let _ = head.send(Err(error));
+                return;
+            }
+        };
+        let (parts, mut body) = response.into_parts();
+        let _ = head.send(Ok(parts));
+        while let Some(frame) = body.frame().await {
+            // Refused once the CLI is gone: the rest is read all the same.
+            let _ = frames.send(frame);
+        }
+    });
+    let parts = answered
+        .await
+        .map_err(|_| "the relay of the creation ended")??;
+    Ok(Response::from_parts(
+        parts,
+        Relayed { frames: received }.boxed(),
+    ))
+}
+
+impl Body for Relayed {
+    type Data = Bytes;
+    type Error = hyper::Error;
+
+    /// The next frame the task read, or the end of the body.
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, hyper::Error>>> {
+        self.frames.poll_recv(context)
+    }
 }
 
 #[cfg(test)]
@@ -212,7 +295,7 @@ mod tests {
         .await;
         assert!(answer.starts_with("HTTP/1.1 502"), "{answer}");
         assert!(answer.contains("capture proxy"), "{answer}");
-        let captured = proxy.finish();
+        let captured = proxy.finish().await;
         assert_eq!(captured.len(), 1, "captured before being forwarded");
         assert_eq!(captured[0].body.as_ref(), b"{}");
     }
@@ -244,6 +327,85 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_creation_to_a_daemon_answering_nonsense_is_a_bad_gateway() {
+        let dir = tempfile::tempdir().unwrap();
+        let upstream = UnixListener::bind(dir.path().join("daemon.sock")).unwrap();
+        let hang_up = tokio::spawn(async move {
+            let (mut stream, _) = upstream.accept().await.unwrap();
+            let mut head = [0_u8; 16];
+            let _ = stream.read(&mut head).await;
+            stream.write_all(b"NOT HTTP\r\n\r\n").await.unwrap();
+        });
+        let proxy = CaptureProxy::start(
+            dir.path().join("proxy.sock"),
+            dir.path().join("daemon.sock"),
+            &[],
+        )
+        .unwrap();
+
+        let answer = send(
+            proxy.socket(),
+            b"POST /sandbox HTTP/1.1\r\nhost: sandboxd\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}",
+        )
+        .await;
+        hang_up.await.unwrap();
+        assert!(answer.starts_with("HTTP/1.1 502"), "{answer}");
+        assert!(proxy.finish().await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_creation_goes_on_to_its_end_once_the_cli_hangs_up() {
+        // The daemon answers at once, and sends the result of the creation
+        // once the CLI is gone, as a CLI killed by the timeout leaves it.
+        let dir = tempfile::tempdir().unwrap();
+        let upstream = UnixListener::bind(dir.path().join("daemon.sock")).unwrap();
+        let daemon = tokio::spawn(async move {
+            let (mut stream, _) = upstream.accept().await.unwrap();
+            let mut request = [0_u8; 512];
+            let _ = stream.read(&mut request).await;
+            stream
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\ncontent-type: application/x-ndjson\r\ntransfer-encoding: chunked\r\n\r\n\
+                      11\r\n{\"progress\":\"a\"}\n\r\n",
+                )
+                .await
+                .unwrap();
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            stream
+                .write_all(b"d\r\n{\"result\":1}\n\r\n0\r\n\r\n")
+                .await
+                .unwrap();
+            let mut rest = Vec::new();
+            stream.read_to_end(&mut rest).await.unwrap();
+        });
+        let proxy = CaptureProxy::start(
+            dir.path().join("proxy.sock"),
+            dir.path().join("daemon.sock"),
+            &[("POST", "/sandbox")],
+        )
+        .unwrap();
+
+        let mut cli = UnixStream::connect(proxy.socket()).await.unwrap();
+        cli.write_all(b"POST /sandbox HTTP/1.1\r\nhost: sandboxd\r\ncontent-length: 2\r\n\r\n{}")
+            .await
+            .unwrap();
+        let mut head = [0_u8; 64];
+        let read = cli.read(&mut head).await.unwrap();
+        assert!(head[..read].starts_with(b"HTTP/1.1 200"));
+        drop(cli);
+        let hung_up = std::time::Instant::now();
+
+        // The proxy reads the creation to its end before it finishes.
+        let captured = proxy.finish().await;
+        assert!(
+            hung_up.elapsed() >= std::time::Duration::from_millis(250),
+            "finished before the creation ended"
+        );
+        assert_eq!(captured.len(), 1);
+        daemon.await.unwrap();
+    }
+
+    #[tokio::test]
     async fn malformed_requests_are_refused() {
         let dir = tempfile::tempdir().unwrap();
         let proxy = CaptureProxy::start(
@@ -255,6 +417,6 @@ mod tests {
 
         let answer = send(proxy.socket(), b"NOT HTTP\r\n\r\n").await;
         assert!(answer.starts_with("HTTP/1.1 400"), "{answer}");
-        assert!(proxy.finish().is_empty());
+        assert!(proxy.finish().await.is_empty());
     }
 }

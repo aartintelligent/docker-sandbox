@@ -192,7 +192,10 @@ impl KitCompiler {
         }
     }
 
-    /// Sets the maximum duration of one compilation (default: 10 minutes).
+    /// Sets the maximum duration of the CLI in one compilation (default: 10
+    /// minutes). A CLI that outlives it is killed; a creation it had under
+    /// way goes on to its end through the proxy, then the throw-away sandbox
+    /// is removed, so that the compilation returns once that creation ends.
     #[must_use]
     pub fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
@@ -209,9 +212,10 @@ impl KitCompiler {
     /// The compilation runs in a task of the client
     /// ([`Client::background`]): dropping the future, on a timeout or a
     /// cancellation, lets the CLI finish, within the timeout of the
-    /// compiler, as a CLI killed during its creation would leave the network
-    /// rules of its kits to a name no sandbox takes again. The throw-away
-    /// sandbox is then removed, and no package is written.
+    /// compiler. The throw-away sandbox is then removed, and no package is
+    /// written. A CLI killed by that timeout does not cut its creation short
+    /// either: the creation goes on to its end, as one cut short would leave
+    /// the network rules of its kits to a name no sandbox takes again.
     ///
     /// # Errors
     ///
@@ -261,7 +265,7 @@ impl KitCompiler {
         #[cfg(not(feature = "forge"))]
         let written = Vec::new();
         let ran = self.run_cli(job, &written, &sandbox, proxy.socket()).await;
-        let captured = proxy.finish();
+        let captured = proxy.finish().await;
         for dir in &written {
             let _ = std::fs::remove_dir_all(dir.parent().unwrap_or(dir));
         }

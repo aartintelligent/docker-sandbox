@@ -424,6 +424,70 @@ async fn compilations_time_out() {
 }
 
 #[tokio::test]
+async fn a_cli_killed_by_the_timeout_lets_its_creation_end_then_its_sandbox_goes() {
+    let _serial = SERIAL.lock().await;
+    let dir = tempfile::tempdir().unwrap();
+    // The creation of the CLI ends 2 s in, once the timeout has killed it:
+    // cut short, the daemon would keep the network rules of its kits.
+    let daemon = FakeDaemon::builder()
+        .route(
+            "POST",
+            "/docker/images/load",
+            Reply::json(200, &json!({ "message": "image loaded" })),
+        )
+        .route(
+            "POST",
+            "/sandbox",
+            Reply::ndjson(&[json!({ "result": { "id": "1", "name": "sbx-kit-compile", "agent": "shell", "status": "running" } })])
+                .with_body_after(Duration::from_secs(2)),
+        )
+        .route(
+            "GET",
+            "/sandbox/*",
+            Reply::json(200, &sandbox_json("sbx-kit-compile", "running")),
+        )
+        .start();
+    let compiler = KitCompiler::new(
+        fake_sbx_in(dir.path()),
+        connect(&daemon).await,
+        dir.path().join("work"),
+    )
+    .with_timeout(Duration::from_secs(1));
+
+    let started = std::time::Instant::now();
+    let error = compiler
+        .compile(&CompileJob::new("shell", dir.path().join("package")))
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            Error::Client(docker_sandbox::Error::Timeout {
+                operation: "kit compilation",
+                ..
+            })
+        ),
+        "{error}"
+    );
+    // The sandbox is removed once the creation ended, not when the CLI died.
+    assert!(
+        started.elapsed() >= Duration::from_millis(1900),
+        "{:?}",
+        started.elapsed()
+    );
+    let deleted: Vec<String> = daemon
+        .requests()
+        .iter()
+        .filter(|r| r.method == "DELETE")
+        .map(|r| r.path().to_owned())
+        .collect();
+    assert!(
+        deleted.len() == 1 && deleted[0].starts_with("/sandbox/sbx-kit-compile-"),
+        "{deleted:?}"
+    );
+}
+
+#[tokio::test]
 async fn a_missing_cli_or_proxy_socket_is_an_error() {
     let _serial = SERIAL.lock().await;
     let dir = tempfile::tempdir().unwrap();
