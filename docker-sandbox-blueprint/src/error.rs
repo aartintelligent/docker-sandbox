@@ -53,11 +53,12 @@ pub enum Error {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum LaunchStep {
-    /// Starting the sandbox, its startup commands included.
+    /// Starting the sandbox, its startup commands included, after its HTTP
+    /// rules and its keys.
     Start,
-    /// Applying its HTTP rules.
+    /// Applying its HTTP rules, before its start.
     Network,
-    /// Pushing its keys to the proxy.
+    /// Pushing its keys to the proxy, before its start.
     Keys,
 }
 

@@ -40,10 +40,10 @@ pub(crate) struct Network {
     /// Hosts refused, whatever else allows them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) deny: Vec<String>,
-    /// HTTP requests allowed, applied once the sandbox runs.
+    /// HTTP requests allowed, applied before the sandbox starts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) http_allow: Vec<HttpRule>,
-    /// HTTP requests refused, applied once the sandbox runs.
+    /// HTTP requests refused, applied before the sandbox starts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) http_deny: Vec<HttpRule>,
 }

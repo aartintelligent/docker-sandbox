@@ -2,7 +2,8 @@
 //!
 //! [`SandboxSpec::launch`] checks the spec, forges its kit in memory, draws
 //! the tokens of the MCP servers of the host, prepares the keys, creates the
-//! sandbox, starts it and pushes its keys, then returns the [`Lease`] that
+//! sandbox, applies its HTTP rules and pushes its keys, then starts it, its
+//! startup commands given both, and returns the [`Lease`] that
 //! holds its session (`lease.rs`), with the [`Report`] of what it did
 //! (`report.rs`). Each step is the brick of a domain: the kit of `spec`, the
 //! tokens of `mcp`, the keys of `key`, the rules of `network`; this module
@@ -50,9 +51,9 @@ impl SandboxSpec {
     /// `/dev/urandom` in hexadecimal, in its variable; prepare a
     /// `ProxiedKey` for each key, its placeholder in its variable; create the
     /// sandbox with the variables, the tokens, the placeholders, the
-    /// workspace, the mounts and the resources; start it, which runs its
-    /// startup commands, and push its keys; return the lease, which holds
-    /// its session.
+    /// workspace, the mounts and the resources; apply its HTTP rules and
+    /// push its keys, then start it, which runs its startup commands, both
+    /// in place; return the lease, which holds its session.
     ///
     /// ```no_run
     /// # async fn run(client: docker_sandbox::Client, key: String) -> docker_sandbox_blueprint::Result<()> {
@@ -271,7 +272,8 @@ struct Finish {
     answer: oneshot::Sender<Result<SessionGuard>>,
 }
 
-/// Starts the sandbox and pushes its keys, then answers the launch. A
+/// Applies the HTTP rules of the sandbox, pushes its keys and starts it,
+/// then answers the launch. A
 /// failure removes the sandbox unless the spec keeps it; a launch nobody
 /// waits for any longer was abandoned, and its sandbox is removed, kept by
 /// the spec or not.
@@ -314,17 +316,17 @@ async fn remove(sandbox: &Sandbox, id: &str) -> bool {
     sandbox.delete_with(&options).await.is_ok()
 }
 
-/// Starts `sandbox`, applies its HTTP rules `rules` and pushes its keys,
-/// holding its session.
+/// Applies the HTTP rules `rules` of `sandbox` and pushes its keys, then
+/// starts it, holding its session.
+///
+/// The daemon takes both for a sandbox created and not started yet, and the
+/// startup commands the start runs get them (`kit-startup-order` of the
+/// audit); its empty credentials update leaves the keys in place.
 async fn start(
     sandbox: &Sandbox,
     proxied: &[ProxiedKey],
     rules: &[RuleChange],
 ) -> std::result::Result<SessionGuard, (LaunchStep, docker_sandbox::Error)> {
-    let session = sandbox
-        .ensure_running()
-        .await
-        .map_err(|error| (LaunchStep::Start, error))?;
     if !rules.is_empty() {
         sandbox
             .client()
@@ -339,5 +341,8 @@ async fn start(
             .await
             .map_err(|error| (LaunchStep::Keys, error))?;
     }
-    Ok(session)
+    sandbox
+        .ensure_running()
+        .await
+        .map_err(|error| (LaunchStep::Start, error))
 }

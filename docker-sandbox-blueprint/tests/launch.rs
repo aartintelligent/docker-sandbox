@@ -152,11 +152,26 @@ async fn a_spec_launches_its_sandbox_and_the_lease_removes_it() {
         "a stdio server takes no token"
     );
 
-    // The key itself goes to the proxy, after the start.
+    // The key itself goes to the proxy before the start, for its startup
+    // commands; the empty update of the start leaves it in place.
     let updates = sent(&daemon, "POST", "/sandbox/job-42/credentials");
-    let pushed = updates.last().unwrap().json().to_string();
+    let pushed = updates[0].json().to_string();
     assert!(pushed.contains("a dummy key") && pushed.contains("api.acme.example"));
-    assert_eq!(sent(&daemon, "POST", "/sandbox/job-42/start").len(), 1);
+    assert_eq!(updates[1].json(), json!({}));
+    let order: Vec<String> = daemon
+        .requests()
+        .iter()
+        .map(|r| r.path().to_owned())
+        .filter(|path| path.ends_with("/credentials") || path.ends_with("/start"))
+        .collect();
+    assert_eq!(
+        order,
+        [
+            "/sandbox/job-42/credentials",
+            "/sandbox/job-42/credentials",
+            "/sandbox/job-42/start"
+        ]
+    );
 
     let report = lease.report();
     assert_eq!(
@@ -249,16 +264,13 @@ async fn a_launch_failing_once_the_sandbox_exists_removes_it_unless_kept() {
         .unwrap_err();
     assert!(matches!(error, Error::Launch { kept: true, .. }), "{error}");
 
-    // The keys refused by the proxy: the empty update of the start passes,
-    // the keys do not.
+    // The keys refused by the proxy, before the start: the sandbox is not
+    // started.
     let daemon = launching(shell_export())
-        .route_sequence(
+        .route(
             "POST",
             "/sandbox/job-42/credentials",
-            vec![
-                Reply::json(200, &json!({ "message": "Credentials updated" })),
-                Reply::json(500, &json!({ "message": "secret store unavailable" })),
-            ],
+            Reply::json(500, &json!({ "message": "secret store unavailable" })),
         )
         .start();
     let error = spec
@@ -286,6 +298,11 @@ async fn a_launch_failing_once_the_sandbox_exists_removes_it_unless_kept() {
         error.to_string().contains("when pushing its keys"),
         "{error}"
     );
+    assert!(
+        sent(&daemon, "POST", "/sandbox/job-42/start").is_empty(),
+        "not started"
+    );
+    assert_eq!(sent(&daemon, "DELETE", "/sandbox/job-42").len(), 1);
 }
 
 #[tokio::test]
@@ -732,7 +749,7 @@ async fn optional_keys_are_left_out_without_a_value_or_a_kit_that_declares_them(
 }
 
 #[tokio::test]
-async fn the_http_rules_of_a_spec_are_applied_once_it_runs() {
+async fn the_http_rules_of_a_spec_are_applied_before_its_start() {
     let applied = Reply::json(
         200,
         &json!({ "results": [
@@ -749,7 +766,8 @@ async fn the_http_rules_of_a_spec_are_applied_once_it_runs() {
         .with_http_deny(["api.example.com"], ["POST"], "/admin/**");
     let lease = spec.launch(&client, "job-42", &Keys::new()).await.unwrap();
 
-    // No mixin holds them: they go through the policy API, after the start.
+    // No mixin holds them: they go through the policy API, before the start,
+    // for its startup commands.
     assert_eq!(lease.report().kits.len(), 1);
     let order: Vec<String> = daemon
         .requests()
@@ -758,13 +776,13 @@ async fn the_http_rules_of_a_spec_are_applied_once_it_runs() {
         .filter(|r| r.contains("/start") || r.contains("/policy/network/rules"))
         .collect();
     // The global policy is read before the creation, for the warning of the
-    // report; the rules of the sandbox are applied after its start.
+    // report; the rules of the sandbox are applied before its start.
     assert_eq!(
         order,
         [
             "GET /policy/network/rules",
-            "POST /sandbox/job-42/start",
-            "POST /policy/network/rules"
+            "POST /policy/network/rules",
+            "POST /sandbox/job-42/start"
         ]
     );
     let actions = &sent(&daemon, "POST", "/policy/network/rules")[0].json()["actions"];
