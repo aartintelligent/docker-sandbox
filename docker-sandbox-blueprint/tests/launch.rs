@@ -402,6 +402,44 @@ async fn a_lease_is_detached_or_dropped_without_removing_its_sandbox() {
     assert!(matches!(lease.shutdown().await, Err(Error::Client(_))));
 }
 
+#[tokio::test]
+async fn a_shutdown_given_up_still_removes_its_sandbox() {
+    // The daemon answers the removal once the shutdown is given up, as a
+    // timeout or a second Ctrl-C gives it up.
+    for status in [204, 500] {
+        let reply = if status == 204 {
+            Reply::empty(204)
+        } else {
+            Reply::json(500, &json!({ "message": "busy" }))
+        };
+        let daemon = launching(shell_export())
+            .route(
+                "DELETE",
+                "/sandbox/job-42",
+                reply.delayed(Duration::from_millis(300)),
+            )
+            .start();
+        let client = connect(&daemon).await;
+        let lease = SandboxSpec::agent(Agent::Shell)
+            .launch(&client, "job-42", &Keys::new())
+            .await
+            .unwrap();
+        let given_up = tokio::time::timeout(Duration::from_millis(50), lease.shutdown()).await;
+        assert!(
+            given_up.is_err(),
+            "the shutdown is given up during the removal"
+        );
+        // The removal goes on in a task of the client; a failure nobody
+        // waits for is only logged.
+        tokio::time::timeout(Duration::from_secs(5), client.background().wait())
+            .await
+            .unwrap();
+        let deleted = sent(&daemon, "DELETE", "/sandbox/job-42");
+        assert_eq!(deleted.len(), 1, "the sandbox of the lease is removed");
+        assert_eq!(deleted[0].query()["expected_id"], "11765de3");
+    }
+}
+
 /// Writes to `dir` a package of the kit `kit` alone, compiled by the `sbx`
 /// version of the fake daemon.
 fn base_package(dir: &std::path::Path, kit: &str) {
