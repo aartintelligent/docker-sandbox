@@ -11,6 +11,7 @@
 mod collection;
 mod create;
 mod credentials;
+mod exclude;
 mod files;
 mod info;
 mod kits;
@@ -29,6 +30,7 @@ pub use self::credentials::{
     CredentialSource, CredentialsOutcome, CredentialsUpdate, CustomSecret, Secret,
     ServiceCredential,
 };
+pub use self::exclude::UploadOptions;
 pub use self::files::ArchiveStream;
 pub use self::info::{
     DeleteOptions, HostMount, RuntimeMount, SandboxInfo, SandboxState, SavedImage, StartOptions,
