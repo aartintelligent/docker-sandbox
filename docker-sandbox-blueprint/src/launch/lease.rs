@@ -4,15 +4,18 @@
 //! the whole API of `docker-sandbox`, then removes it with
 //! [`Lease::shutdown`]. Dropped without it, the lease closes its session: the
 //! sandbox stops about 30 s later and stays, named in a warning of `tracing`.
-//! No removal runs in a hidden task, as a drop cannot wait for one.
+//! No removal runs in a hidden task, as a drop cannot wait for one. A
+//! shutdown, asked for, removes the sandbox in a task of the client, so that
+//! a timeout or a second Ctrl-C does not cut its removal short.
 
 use std::collections::BTreeMap;
 
 use docker_sandbox::kit::KitAgent;
 use docker_sandbox::sandbox::{Created, DeleteOptions, Sandbox, Secret, SessionGuard};
+use tokio::sync::oneshot;
 
 use super::report::Report;
-use crate::error::Result;
+use crate::error::{Error, Result};
 
 /// A sandbox launched from a spec, running while the lease holds its
 /// session.
@@ -120,10 +123,15 @@ impl Lease {
     /// keys with it. The sandbox removed is the one the launch created,
     /// never another one given the same name since.
     ///
+    /// The removal runs in a task of the client: dropping the future, on a
+    /// timeout or a second Ctrl-C, does not cut it short, and a removal that
+    /// fails once nobody waits for it is named in a warning of `tracing`. A
+    /// program waits for that task before it exits (`Client::background`).
+    ///
     /// # Errors
     ///
-    /// Returns [`Error::Client`](crate::Error::Client) when the daemon cannot
-    /// remove the sandbox, which then stays.
+    /// Returns [`Error::Client`] when the daemon cannot remove the sandbox,
+    /// which then stays.
     pub async fn shutdown(self) -> Result<()> {
         let Self {
             sandbox,
@@ -133,12 +141,30 @@ impl Lease {
             ..
         } = self;
         warning.disarm();
-        session.release();
-        let options = DeleteOptions::default()
-            .forced()
-            .with_expected_id(created.id);
-        sandbox.delete_with(&options).await?;
-        Ok(())
+        let (answer, answered) = oneshot::channel();
+        let client = sandbox.client().clone();
+        client.background().spawn(async move {
+            session.release();
+            let options = DeleteOptions::default()
+                .forced()
+                .with_expected_id(created.id.clone());
+            let removed = sandbox.delete_with(&options).await;
+            if let Err(Err(error)) = answer.send(removed) {
+                let sandbox = sandbox.name();
+                tracing::warn!(
+                    sandbox,
+                    id = created.id,
+                    %error,
+                    "cannot remove the sandbox of a lease whose shutdown was given up: it stays"
+                );
+            }
+        });
+        // Only a task that panicked, or a runtime shutting down, sends nothing.
+        let gone = docker_sandbox::Error::Failed {
+            operation: "lease shutdown",
+            message: "the task of the shutdown ended without an answer".to_owned(),
+        };
+        answered.await.unwrap_or(Err(gone)).map_err(Error::from)
     }
 
     /// Gives the sandbox and its session to the program, which keeps the

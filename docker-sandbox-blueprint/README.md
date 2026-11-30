@@ -132,7 +132,10 @@ the `Error::Launch` names the sandbox, its id, the step and whether it stays.
 A launch given up on the way, its future dropped by a timeout, a `select!` or
 Ctrl-C, removes the sandbox it created all the same, by its id, kept by the
 spec or not: once the sandbox exists, the rest of the launch runs in a task of
-its own, as the creation does before it.
+its own, as the creation does before it. `Lease::shutdown` removes the sandbox
+in such a task too. They are tasks of the client, which a program waits for
+before it exits, `client.background().wait()`: a runtime that ends drops them
+halfway, and the sandbox stays.
 
 Forging a kit costs about a second, its base image exported again.
 `spec.launch_with(&client, name, &keys, &cache)` takes it from a `KitCache`
