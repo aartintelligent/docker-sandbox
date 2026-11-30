@@ -1,9 +1,10 @@
 //! The network rules of a spec: the hosts it allows and refuses, as a mixin
 //! of the kit.
 //!
-//! The rules become a generated `network-policy@1` mixin, so that the daemon
-//! applies them from the creation of the sandbox, its install commands
-//! included, and removes them with it. Every host is a [`HostPattern`]: the
+//! The rules become a generated `network-policy@1` mixin, whose rules the
+//! daemon creates with the sandbox and removes with it. They are rules of
+//! the running sandbox (`runtime`): whether they cover its install commands
+//! is not measured. Every host is a [`HostPattern`]: the
 //! daemon stores `https://host` or `host/path` and never applies them. A
 //! refusal wins over any allowance (the `network` suite of the audit), so a
 //! refusal that covers the host of a key or of an MCP server of the spec is
@@ -58,9 +59,9 @@ pub struct NetworkReport {
     pub http_allow: Vec<HttpRuleReport>,
     /// HTTP requests the spec refuses.
     pub http_deny: Vec<HttpRuleReport>,
-    /// Why the allowances restrict nothing, when the global policy of the
-    /// daemon allows every host, as it does by default: a refusal is what
-    /// keeps a sandbox from a host.
+    /// Why the allowances restrict nothing, when a global rule of the daemon
+    /// allows every host (`**`): a refusal is then what keeps a sandbox from
+    /// a host.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub warning: Option<String>,
 }
@@ -77,8 +78,9 @@ impl Network {
 
 impl SandboxSpec {
     /// Allows `hosts`, host patterns as `HostPattern` reads them. A refusal
-    /// wins over an allowance, and the global policy of the daemon allows
-    /// every host by default: an allowance restricts nothing.
+    /// wins over an allowance, and while a global rule of the daemon allows
+    /// every host, an allowance restricts nothing: the report of the launch
+    /// says so ([`NetworkReport::warning`]).
     #[must_use]
     pub fn with_network_allow(
         mut self,
@@ -97,8 +99,8 @@ impl SandboxSpec {
     }
 
     /// The mixin of the network rules of the spec, if it names any. Its
-    /// rules apply from the creation of the sandbox, install commands
-    /// included, and go with it.
+    /// rules are created with the sandbox and go with it; whether they cover
+    /// the install commands is not measured.
     pub(crate) fn network_mixin(&self) -> Result<Option<Mixin>> {
         // The HTTP rules are applied by the launch, not by the mixin.
         if self.network.allow.is_empty() && self.network.deny.is_empty() {

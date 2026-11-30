@@ -55,13 +55,14 @@ crate adds no call to the daemon of its own:
 | `with_cpus`, `with_memory` | `with_cpus`, `with_memory` |
 | `keep_on_failure` | whether a failed launch keeps the sandbox |
 
-The network rules are those of a mixin: they apply from the creation of the
-sandbox, its install commands included, and go with it. A mixin holds hosts
+The network rules are those of a mixin: the daemon creates them with the
+sandbox and removes them with it. They are rules of the running sandbox:
+whether they cover its install commands is not measured. A mixin holds hosts
 only: the HTTP rules, on methods and paths, are applied through the policy API
 once the sandbox runs, scoped to it, and go with it too; they do not cover the
-install commands. A refusal wins over
-any allowance, and the global policy of the daemon allows every host by
-default: an allowance restricts nothing.
+install commands. A refusal wins over any allowance, and while a global rule
+of the daemon allows every host, an allowance restricts nothing: the report of
+the launch says so.
 
 ## Checked before it is launched
 
