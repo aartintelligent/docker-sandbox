@@ -4,7 +4,8 @@
 //! repository: what goes wrong there keeps its error, the one of
 //! `docker-sandbox-kit` in [`Error::Kit`] and the one of `docker-sandbox` in
 //! [`Error::Client`]. A spec that breaks one of the rules of a launch is an
-//! [`Error::InvalidSpec`], which names the rule.
+//! [`Error::InvalidSpec`], which names the rule; one the network policy of
+//! the daemon would make pointless, an [`Error::OpenPolicy`].
 
 /// Result of the operations of this crate.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
@@ -27,6 +28,22 @@ pub enum Error {
     /// field it is about.
     #[error("invalid sandbox spec: {0}")]
     InvalidSpec(String),
+
+    /// A global rule of the daemon allows every host, while the spec refuses
+    /// an open policy
+    /// ([`SandboxSpec::with_open_policy_refused`](crate::SandboxSpec::with_open_policy_refused)):
+    /// its allowances would restrict nothing. Nothing was forged or created;
+    /// the global policy is the user's, and the crate never changes it.
+    #[error(
+        "the global rule {rule} of the daemon allows every host, which the spec refuses: its \
+         allowances would restrict nothing"
+    )]
+    #[non_exhaustive]
+    OpenPolicy {
+        /// Name of the global rule, `default-allow-all` on a daemon left as
+        /// installed.
+        rule: String,
+    },
 
     /// A launch failed once its sandbox existed: the sandbox was removed,
     /// unless `kept` says it stays, kept by the spec or because it could not

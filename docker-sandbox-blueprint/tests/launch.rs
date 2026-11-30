@@ -377,6 +377,66 @@ async fn keys_and_the_hosts_of_their_service_are_checked_before_the_creation() {
 }
 
 #[tokio::test]
+async fn a_spec_refusing_an_open_policy_is_not_launched_under_one() {
+    // The global rule of a daemon left as installed allows every host.
+    let daemon = launching(shell_export()).start();
+    let client = connect(&daemon).await;
+    let spec = SandboxSpec::agent(Agent::Shell).with_open_policy_refused();
+    let error = spec
+        .launch(&client, "job-42", &Keys::new())
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(error, Error::OpenPolicy { ref rule, .. } if rule == "default-allow-all"),
+        "{error}"
+    );
+    assert_eq!(
+        error.to_string(),
+        "the global rule default-allow-all of the daemon allows every host, which the spec \
+         refuses: its allowances would restrict nothing"
+    );
+    // Read without any allowance, before the kit is forged: no image is
+    // exported or loaded, no sandbox created.
+    assert_eq!(sent(&daemon, "GET", "/policy/network/rules").len(), 1);
+    assert!(
+        !daemon
+            .requests()
+            .iter()
+            .any(|r| r.path().starts_with("/docker/images") || r.path().starts_with("/sandbox")),
+        "nothing is forged or created"
+    );
+
+    // A global rule on other hosts, or a rule of a sandbox on every host,
+    // is not an open policy: the launch goes on, without a warning.
+    let daemon = launching(shell_export())
+        .route(
+            "GET",
+            "/policy/network/rules",
+            Reply::json(
+                200,
+                &json!({ "rules": [{
+                    "id": "allow-github", "name": "allow-github", "decision": "allow",
+                    "actions": ["net:connect:tcp"], "resources": ["github.com"],
+                    "resource_type": "network", "scope": "global"
+                }, {
+                    "id": "job-41-all", "name": "job-41-all", "decision": "allow",
+                    "actions": ["net:connect:tcp"], "resources": ["**"],
+                    "resource_type": "network", "scope": "sandbox"
+                }] }),
+            ),
+        )
+        .start();
+    let lease = spec
+        .with_network_allow(["api.example.com"])
+        .launch(&connect(&daemon).await, "job-42", &Keys::new())
+        .await
+        .unwrap();
+    assert_eq!(lease.report().network.warning, None);
+    assert_eq!(lease.report().network.allow, ["api.example.com"]);
+    lease.shutdown().await.unwrap();
+}
+
+#[tokio::test]
 async fn a_lease_is_detached_or_dropped_without_removing_its_sandbox() {
     let daemon = launching(shell_export())
         .route(

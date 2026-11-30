@@ -46,7 +46,10 @@ impl SandboxSpec {
     /// returns the [`Lease`] that owns it.
     ///
     /// The steps: check the spec and the values of its keys
-    /// ([`SandboxSpec::check`], [`SandboxSpec::check_keys`]); forge its kit
+    /// ([`SandboxSpec::check`], [`SandboxSpec::check_keys`]), and read the
+    /// global network policy of the daemon when the spec allows hosts or
+    /// refuses an open policy ([`SandboxSpec::with_open_policy_refused`]);
+    /// forge its kit
     /// in memory; draw a token for each MCP server of the host, 32 bytes of
     /// `/dev/urandom` in hexadecimal, in its variable; prepare a
     /// `ProxiedKey` for each key, its placeholder in its variable; create the
@@ -76,7 +79,9 @@ impl SandboxSpec {
     /// # Errors
     ///
     /// Before the sandbox exists, as [`SandboxSpec::check`] and
-    /// [`SandboxSpec::check_keys`], and with [`Error::InvalidSpec`] when a
+    /// [`SandboxSpec::check_keys`], with [`Error::OpenPolicy`] before the kit
+    /// is forged when the spec refuses an open policy and a global rule of
+    /// the daemon allows every host, and with [`Error::InvalidSpec`] when a
     /// refusal covers a host the kits declare for the service of a key;
     /// [`Error::Kit`] when the kit cannot be forged; [`Error::Client`] when
     /// the token source cannot be read or the daemon refuses the creation.
@@ -178,14 +183,17 @@ impl SandboxSpec {
         given: Option<&KitPackage>,
     ) -> Result<Lease> {
         self.check_keys(keys)?;
-        let package = match (self.kit_from(client, given)?, cache) {
+        let kit = self.kit_from(client, given)?;
+        // Before the kit is forged, so that a spec refusing an open policy
+        // leaves nothing behind, not even the images of its kit.
+        let network = self.network_report(client).await?;
+        let package = match (kit, cache) {
             (Kit::Package(package), _) => package,
             (Kit::Forge(forge), Some(cache)) => cache.package(&forge).await?,
             (Kit::Forge(forge), None) => forge.build().await?,
         };
         let tokens = self.draw_tokens()?;
         let (proxied, left_out) = self.proxied_keys(&package, keys)?;
-        let network = self.network_report(client).await?;
         let request = self.request(&package, &name, &tokens, &proxied)?;
         let created = package.create_with(client, &request).await?;
         let sandbox = client.sandbox(&name);
