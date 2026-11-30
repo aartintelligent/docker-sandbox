@@ -8,6 +8,14 @@
 //! that the same descriptor always gives the same archive. The daemon checks
 //! neither the hash of the name nor the form of `kit.yaml`.
 //!
+//! The hash is the start of the digest of the manifest, so that a name names
+//! one content. The manifest says which version of this crate built it
+//! (`built-by`): named after the descriptor alone, the image of another
+//! version would keep the name, and `KitPackage::load_images`, which loads
+//! only the names the daemon does not hold, would leave it in place, its
+//! digest not the one the artifact of the mixin locks, which the daemon
+//! refuses.
+//!
 //! The archive is written in memory, entry by entry, with the headers of the
 //! `tar` crate: its paths are fixed and short, so that writing it cannot fail.
 
@@ -51,7 +59,8 @@ const BLOCK: usize = 512;
 pub(super) struct SourceImage {
     /// The archive, for `POST /docker/images/load`.
     pub(super) archive: Vec<u8>,
-    /// Name the daemon stores it under, e.g. `sbx-kit-src:spec-0123abcd4567`.
+    /// Name the daemon stores it under, e.g. `sbx-kit-src:spec-0123abcd4567`:
+    /// the start of the digest of its manifest.
     pub(super) reference: String,
     /// Digest of its manifest, `sha256:…`.
     pub(super) manifest_digest: String,
@@ -153,6 +162,12 @@ struct RootFs {
 
 /// The source image of the mixin `descriptor`, whose `kit.yaml` holds `spec`.
 pub(super) fn source_image(spec: &str, descriptor: &KitDescriptor) -> SourceImage {
+    source_image_by(spec, descriptor, &Producer::this_crate())
+}
+
+/// The source image of the mixin `descriptor`, whose `kit.yaml` holds `spec`,
+/// built by `producer`.
+fn source_image_by(spec: &str, descriptor: &KitDescriptor, producer: &Producer) -> SourceImage {
     let layer = layer(spec);
     let layer_digest = digest(&layer);
     let config = json_bytes(&ImageConfig {
@@ -172,12 +187,12 @@ pub(super) fn source_image(spec: &str, descriptor: &KitDescriptor) -> SourceImag
         media_type: MANIFEST_TYPE,
         config: blob(CONFIG_TYPE, &config_digest, &config),
         layers: vec![blob(LAYER_TYPE, &layer_digest, &layer)],
-        annotations: annotations(descriptor, &encoded),
+        annotations: annotations(descriptor, &encoded, producer),
     });
     let manifest_digest = digest(&manifest);
 
-    let hash = digest(encoded.as_bytes());
-    let short = hash.get(7..19).unwrap_or_default();
+    // Named after its content, so that two contents never share a name.
+    let short = manifest_digest.get(7..19).unwrap_or_default();
     let reference = format!("{REPOSITORY}:spec-{short}");
     let mut listed = blob(MANIFEST_TYPE, &manifest_digest, &manifest);
     listed.annotations = BTreeMap::from([
@@ -253,12 +268,16 @@ fn layer(spec: &str) -> Vec<u8> {
 }
 
 /// The annotations of the manifest: the OCI title, description and version
-/// the descriptor gives, and the descriptor `encoded` as JSON with its
-/// capability types.
-fn annotations(descriptor: &KitDescriptor, encoded: &str) -> BTreeMap<String, String> {
+/// the descriptor gives, the descriptor `encoded` as JSON with its
+/// capability types, and the `producer` that built it.
+fn annotations(
+    descriptor: &KitDescriptor,
+    encoded: &str,
+    producer: &Producer,
+) -> BTreeMap<String, String> {
     let spec = descriptor.spec();
     let types: Vec<&str> = spec.capabilities.iter().map(Capability::kind).collect();
-    let built_by = to_json(&Producer::this_crate()).to_string();
+    let built_by = to_json(producer).to_string();
     let mut annotations = BTreeMap::from([
         ("vnd.docker.sandbox.kit.built-by", built_by),
         ("vnd.docker.sandbox.kit.capabilities", types.join(",")),
@@ -362,6 +381,32 @@ mod tests {
     }
 
     #[test]
+    fn an_image_is_named_after_its_content() {
+        let descriptor = KitDescriptor::mixin("Test").with_install(LifecycleStep::new("true"));
+        let spec = "# syntax\n{}\n";
+        let this = source_image(spec, &descriptor);
+        assert_eq!(
+            source_image(spec, &descriptor).reference,
+            this.reference,
+            "the same descriptor gives the same image"
+        );
+        // Another version of the crate writes another manifest: its image
+        // never takes the name of this one, which the daemon may still hold.
+        let other = source_image_by(
+            spec,
+            &descriptor,
+            &Producer {
+                name: "docker-sandbox-kit",
+                version: "0.0.0",
+            },
+        );
+        assert_ne!(other.manifest_digest, this.manifest_digest);
+        assert_ne!(other.reference, this.reference);
+        let changed = KitDescriptor::mixin("Test").with_install(LifecycleStep::new("false"));
+        assert_ne!(source_image(spec, &changed).reference, this.reference);
+    }
+
+    #[test]
     fn the_image_is_a_consistent_oci_layout_holding_the_spec() {
         let descriptor = KitDescriptor::mixin("Test").with_install(LifecycleStep::new("true"));
         let image = source_image("# syntax\n{}\n", &descriptor);
@@ -372,7 +417,10 @@ mod tests {
             index["manifests"][0]["annotations"]["org.opencontainers.image.ref.name"],
             image.reference
         );
-        assert!(image.reference.starts_with("sbx-kit-src:spec-") && image.reference.len() == 29);
+        assert_eq!(
+            image.reference,
+            format!("sbx-kit-src:spec-{}", &image.manifest_digest[7..19])
+        );
         for (path, bytes) in &files {
             if let Some(hex) = path.strip_prefix("blobs/sha256/") {
                 assert_eq!(digest(bytes), format!("sha256:{hex}"), "{path}");
