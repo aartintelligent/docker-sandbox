@@ -29,6 +29,7 @@ pub use self::credentials::{
     CredentialSource, CredentialsOutcome, CredentialsUpdate, CustomSecret, Secret,
     ServiceCredential,
 };
+pub use self::files::ArchiveStream;
 pub use self::info::{
     DeleteOptions, HostMount, RuntimeMount, SandboxInfo, SandboxState, SavedImage, StartOptions,
 };

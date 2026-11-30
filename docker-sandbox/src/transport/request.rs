@@ -16,6 +16,7 @@ use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Serialize;
 use zeroize::Zeroizing;
 
+use super::body::{Body, ChunkStream};
 use crate::error::{Error, Result};
 
 /// Characters left unescaped in path segments and query components (RFC 3986
@@ -53,7 +54,7 @@ pub(crate) enum Deadline {
 }
 
 /// An outgoing request. Its [`Debug`](fmt::Debug) shows the size of the body,
-/// never its content, which may carry secrets.
+/// or that it is streamed, never its content, which may carry secrets.
 pub(crate) struct Request {
     /// Name of the operation, used in errors and logs (`sandbox start`).
     pub(crate) operation: &'static str,
@@ -66,7 +67,7 @@ pub(crate) struct Request {
     /// Request headers.
     pub(crate) headers: HeaderMap,
     /// Request body, empty by default.
-    pub(crate) body: Bytes,
+    pub(crate) body: Body,
     /// Deadline of the exchange.
     pub(crate) deadline: Deadline,
 }
@@ -81,7 +82,7 @@ impl Request {
             path: path.into(),
             query: Vec::new(),
             headers: HeaderMap::new(),
-            body: Bytes::new(),
+            body: Body::Full(Bytes::new()),
             deadline: Deadline::Regular,
         }
     }
@@ -147,7 +148,16 @@ impl Request {
     pub(crate) fn body(mut self, body: Bytes, content_type: &'static str) -> Self {
         self.headers
             .insert(CONTENT_TYPE, HeaderValue::from_static(content_type));
-        self.body = body;
+        self.body = Body::Full(body);
+        self
+    }
+
+    /// Sets a body sent chunk by chunk as `stream` yields it, with its media
+    /// type. An error of the stream cuts the request.
+    pub(crate) fn stream(mut self, stream: ChunkStream, content_type: &'static str) -> Self {
+        self.headers
+            .insert(CONTENT_TYPE, HeaderValue::from_static(content_type));
+        self.body = Body::Stream(stream);
         self
     }
 
@@ -192,12 +202,17 @@ impl Request {
 
 impl fmt::Debug for Request {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Request")
+        let mut debug = f.debug_struct("Request");
+        debug
             .field("operation", &self.operation)
             .field("method", &self.method)
             .field("path", &self.path)
-            .field("query", &self.query)
-            .field("body_bytes", &self.body.len())
+            .field("query", &self.query);
+        match &self.body {
+            Body::Full(bytes) => debug.field("body_bytes", &bytes.len()),
+            Body::Stream(_) => debug.field("body", &"streamed"),
+        };
+        debug
             .field("deadline", &self.deadline)
             .finish_non_exhaustive()
     }
@@ -230,11 +245,24 @@ mod tests {
         let request = Request::post("credentials update", "/sandbox/job-42/credentials")
             .secret_json(&body)
             .unwrap();
-        assert_eq!(request.body, serde_json::to_vec(&body).unwrap());
+        assert!(
+            matches!(request.body, Body::Full(ref bytes) if *bytes == serde_json::to_vec(&body).unwrap())
+        );
         assert_eq!(request.headers[CONTENT_TYPE], JSON);
         let debug = format!("{request:?}");
         assert!(!debug.contains("dummy-value"), "{debug}");
         assert!(debug.contains("body_bytes"), "{debug}");
+    }
+
+    #[tokio::test]
+    async fn streamed_bodies_show_as_such() {
+        let (stream, task) = crate::transport::body::written(|_| Ok(()));
+        let request = Request::put("file upload", "/sandbox/a/files").stream(stream, TAR);
+        assert_eq!(request.headers[CONTENT_TYPE], TAR);
+        let debug = format!("{request:?}");
+        assert!(debug.contains("body: \"streamed\""), "{debug}");
+        drop(request);
+        task.await.unwrap().unwrap();
     }
 
     #[test]

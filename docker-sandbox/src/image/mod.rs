@@ -8,6 +8,7 @@
 mod export;
 mod types;
 
+use std::io;
 use std::path::Path;
 
 use bytes::Bytes;
@@ -18,7 +19,7 @@ pub use self::types::{
 };
 use crate::client::Client;
 use crate::error::{Error, Result};
-use crate::transport::{NdjsonStream, OCTET_STREAM, Request, TAR};
+use crate::transport::{NdjsonStream, OCTET_STREAM, Request, TAR, joined, written};
 
 /// Operation named by the export requests and their errors.
 const EXPORT: &str = "image export";
@@ -148,18 +149,33 @@ impl Images {
         self.client.transport().unit(request).await
     }
 
-    /// Loads the image archive stored at `path` on the host.
+    /// Loads the image archive stored at `path` on the host, read while it
+    /// is sent, chunked as the CLI sends it (`template-load` of the audit),
+    /// so that an archive of any size takes a few chunks of memory.
     ///
     /// # Errors
     ///
-    /// Fails with [`Error::File`] if the file cannot be read, and as
-    /// [`Images::load`] otherwise.
+    /// Fails with [`Error::File`] if the file cannot be opened or read, a
+    /// read that fails halfway cutting the request, and as [`Images::load`]
+    /// otherwise.
     pub async fn load_file(&self, path: impl AsRef<Path>) -> Result<()> {
         let path = path.as_ref().to_owned();
-        let archive = tokio::fs::read(&path)
+        let file = tokio::fs::File::open(&path)
             .await
-            .map_err(|source| Error::File { path, source })?;
-        self.load(archive).await
+            .map_err(|source| Error::File {
+                path: path.clone(),
+                source,
+            })?;
+        let mut file = file.into_std().await;
+        let (archive, task) = written(move |writer| io::copy(&mut file, writer).map(drop));
+        let request = Request::post("image load", "/docker/images/load")
+            .stream(archive, OCTET_STREAM)
+            .long_running();
+        let sent = self.client.transport().unit(request).await;
+        // A file that cannot be read cut the request: its error says more
+        // than the cut connection.
+        joined(task, &path).await?;
+        sent
     }
 
     /// Exports an image as a tar archive (`GET /docker/images/export?name=…`).

@@ -828,6 +828,9 @@ async fn host_directories_are_uploaded_under_their_name() {
         .unwrap();
     let sent = daemon.request("PUT", "/sandbox/job-42/files");
     assert_eq!(sent.query()["path"], "/home/agent");
+    // Written while it is sent: chunked, as the CLI sends it.
+    assert_eq!(sent.headers["transfer-encoding"], "chunked");
+    assert!(!sent.headers.contains_key("content-length"));
     let paths: Vec<String> = tar_entries(&sent.body).into_iter().map(|e| e.0).collect();
     assert!(paths.contains(&"repo/src/main.rs".to_owned()), "{paths:?}");
 
@@ -837,6 +840,259 @@ async fn host_directories_are_uploaded_under_their_name() {
         .await
         .unwrap_err();
     assert!(matches!(missing, Error::File { .. }));
+}
+
+#[tokio::test]
+async fn large_directories_are_streamed_whole_and_an_unreadable_one_cuts_the_upload() {
+    let source = tempfile::tempdir().unwrap();
+    let data: Vec<u8> = (0..(1_u32 << 20)).map(|i| (i % 251) as u8).collect();
+    std::fs::create_dir_all(source.path().join("data/nested")).unwrap();
+    std::fs::write(source.path().join("data/nested/blob.bin"), &data).unwrap();
+    let daemon = FakeDaemon::builder()
+        .route(
+            "PUT",
+            "/sandbox/job-42/files",
+            Reply::json(200, &json!({ "message": "files copied" })),
+        )
+        .start();
+    let client = connect(&daemon).await;
+    let sandbox = client.sandbox("job-42");
+
+    // Many chunks, more than the channel holds: every byte arrives in order.
+    sandbox
+        .upload_dir(source.path().join("data"), "/work")
+        .await
+        .unwrap();
+    let sent = daemon.request("PUT", "/sandbox/job-42/files");
+    let blob = tar_entries(&sent.body)
+        .into_iter()
+        .find(|entry| entry.0 == "data/nested/blob.bin")
+        .unwrap();
+    assert_eq!(blob.2, data);
+
+    // A directory the host cannot read cuts the request: the daemon never
+    // gets an archive that looks whole, and the error names the directory.
+    let locked = source.path().join("data/nested");
+    std::fs::set_permissions(&locked, std::os::unix::fs::PermissionsExt::from_mode(0o000)).unwrap();
+    let readable = std::fs::read_dir(&locked).is_ok();
+    let result = sandbox
+        .upload_dir(source.path().join("data"), "/work")
+        .await;
+    std::fs::set_permissions(&locked, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    // Root reads it all the same.
+    if !readable {
+        let error = result.unwrap_err();
+        assert!(
+            matches!(error, Error::File { ref path, .. } if path.ends_with("data")),
+            "{error}"
+        );
+        assert_eq!(
+            daemon
+                .requests()
+                .iter()
+                .filter(|r| r.method == "PUT")
+                .count(),
+            1,
+            "the cut upload got no answer"
+        );
+    }
+
+    // A daemon gone before the body is read: its error, not the writer's.
+    drop(daemon);
+    let error = sandbox
+        .upload_dir(source.path().join("data"), "/work")
+        .await
+        .unwrap_err();
+    assert!(matches!(error, Error::Connect { .. }), "{error}");
+}
+
+#[tokio::test]
+async fn archives_are_sent_as_a_program_streams_them() {
+    let daemon = FakeDaemon::builder()
+        .route(
+            "PUT",
+            "/sandbox/job-42/files",
+            Reply::json(200, &json!({ "message": "files copied" })),
+        )
+        .start();
+    let client = connect(&daemon).await;
+    let sandbox = client.sandbox("job-42");
+
+    let archive = tar_with_file("app.toml", b"a = 1\n");
+    let (sender, receiver) = tokio::sync::mpsc::channel(2);
+    let chunks: Vec<bytes::Bytes> = archive
+        .chunks(100)
+        .map(bytes::Bytes::copy_from_slice)
+        .collect();
+    let feeder = tokio::spawn(async move {
+        for chunk in chunks {
+            sender.send(Ok(chunk)).await.unwrap();
+        }
+    });
+    sandbox
+        .upload_archive_stream("/etc", Received(receiver))
+        .await
+        .unwrap();
+    feeder.await.unwrap();
+    let sent = daemon.request("PUT", "/sandbox/job-42/files");
+    assert_eq!(sent.query()["path"], "/etc");
+    assert_eq!(sent.headers["content-type"], "application/x-tar");
+    assert_eq!(sent.headers["transfer-encoding"], "chunked");
+    assert_eq!(sent.body, archive);
+
+    // An error of the stream cuts the request and comes back as its source.
+    let (sender, receiver) = tokio::sync::mpsc::channel(2);
+    sender
+        .send(Ok(bytes::Bytes::from_static(b"half")))
+        .await
+        .unwrap();
+    sender
+        .send(Err(std::io::Error::other("the archive broke")))
+        .await
+        .unwrap();
+    let error = sandbox
+        .upload_archive_stream("/etc", Received(receiver))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, Error::Http { .. }), "{error}");
+    assert!(
+        std::error::Error::source(&error)
+            .and_then(std::error::Error::source)
+            .is_some_and(|source| source.to_string() == "the archive broke"),
+        "{error:?}"
+    );
+}
+
+/// The receiving side of a channel of chunks, as a stream.
+struct Received(tokio::sync::mpsc::Receiver<std::io::Result<bytes::Bytes>>);
+
+impl futures_core::Stream for Received {
+    type Item = std::io::Result<bytes::Bytes>;
+
+    fn poll_next(
+        self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Self::Item>> {
+        self.get_mut().0.poll_recv(cx)
+    }
+}
+
+#[tokio::test]
+async fn archives_are_read_back_chunk_by_chunk() {
+    let source = tempfile::tempdir().unwrap();
+    let data = vec![3_u8; 300 << 10];
+    std::fs::create_dir_all(source.path().join("out")).unwrap();
+    std::fs::write(source.path().join("out/big.bin"), &data).unwrap();
+    let mut builder = tar::Builder::new(Vec::new());
+    builder
+        .append_dir_all("out", source.path().join("out"))
+        .unwrap();
+    let directory = builder.into_inner().unwrap();
+    let daemon = FakeDaemon::builder()
+        .route(
+            "GET",
+            "/sandbox/job-42/files",
+            Reply::raw(200, "application/x-tar", directory.clone()),
+        )
+        .start();
+    let client = connect(&daemon).await;
+    let sandbox = client.sandbox("job-42");
+
+    let mut stream = sandbox.download_archive_stream("/work/out").await.unwrap();
+    assert_eq!(
+        format!("{stream:?}"),
+        "ArchiveStream { operation: \"file download\", .. }"
+    );
+    let mut received = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        received.extend_from_slice(&chunk.unwrap());
+    }
+    assert_eq!(received, directory);
+    let sent = daemon.request("GET", "/sandbox/job-42/files");
+    assert_eq!(sent.query()["path"], "/work/out");
+    assert_eq!(sent.headers["accept"], "application/x-tar");
+
+    // Extracted as it arrives.
+    let target = tempfile::tempdir().unwrap();
+    sandbox
+        .download_dir("/work/out", target.path())
+        .await
+        .unwrap();
+    assert_eq!(
+        std::fs::read(target.path().join("out/big.bin")).unwrap(),
+        data
+    );
+}
+
+#[tokio::test]
+async fn a_download_cut_or_refused_by_the_host_says_why() {
+    let source = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(source.path().join("out")).unwrap();
+    std::fs::write(source.path().join("out/big.bin"), vec![1_u8; 200 << 10]).unwrap();
+    let mut builder = tar::Builder::new(Vec::new());
+    builder
+        .append_dir_all("out", source.path().join("out"))
+        .unwrap();
+    let directory = builder.into_inner().unwrap();
+
+    // The connection breaks halfway: the error of the stream, not of tar.
+    let daemon = FakeDaemon::builder()
+        .route(
+            "GET",
+            "/sandbox/job-42/files",
+            Reply::raw(200, "application/x-tar", directory.clone()).truncated(),
+        )
+        .start();
+    let client = connect(&daemon).await;
+    let target = tempfile::tempdir().unwrap();
+    let error = client
+        .sandbox("job-42")
+        .download_dir("/work/out", target.path())
+        .await
+        .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .starts_with("file download: HTTP error while talking to sandboxd"),
+        "{error}"
+    );
+
+    // A target the host cannot write: the extraction stops the reading.
+    let daemon = FakeDaemon::builder()
+        .route(
+            "GET",
+            "/sandbox/job-42/files",
+            Reply::raw(200, "application/x-tar", directory),
+        )
+        .start();
+    let client = connect(&daemon).await;
+    let file = target.path().join("file");
+    std::fs::write(&file, "").unwrap();
+    let error = client
+        .sandbox("job-42")
+        .download_dir("/work/out", file.join("results"))
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(error, Error::File { ref path, .. } if *path == file.join("results")),
+        "{error}"
+    );
+
+    // A missing path answers before any extraction.
+    let daemon = FakeDaemon::builder()
+        .route(
+            "GET",
+            "/sandbox/job-42/files",
+            Reply::json(404, &json!({ "message": "no such file or directory" })),
+        )
+        .start();
+    let error = connect(&daemon)
+        .await
+        .sandbox("job-42")
+        .download_archive_stream("/work/absent")
+        .await
+        .unwrap_err();
+    assert!(error.is_not_found(), "{error}");
 }
 
 #[tokio::test]

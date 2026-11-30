@@ -3,11 +3,13 @@
 //! Every request opens a fresh connection, as the `sbx` CLI does: the daemon
 //! closes idle connections and several routes upgrade theirs. Buffered calls
 //! read the whole body; streams and upgrades hand the body or the connection
-//! over to the caller.
+//! over to the caller. A request body is sent from memory or streamed
+//! (`body.rs`).
 //!
 //! This module is private: the handles of the crate are its only callers, and
 //! each request names its operation so that errors and logs say what failed.
 
+mod body;
 mod ndjson;
 mod request;
 mod response;
@@ -18,13 +20,15 @@ use std::time::{Duration, Instant};
 use bytes::Bytes;
 use http::header::{CONNECTION, HOST, UPGRADE, USER_AGENT};
 use http::{HeaderMap, HeaderValue, StatusCode};
-use http_body_util::{BodyExt, Full};
+use http_body_util::BodyExt;
 use hyper::body::Incoming;
 use hyper::upgrade::Upgraded;
 use hyper_util::rt::TokioIo;
 use serde::de::DeserializeOwned;
 use tokio::net::UnixStream;
 
+use self::body::Outgoing;
+pub(crate) use self::body::{BodyChunks, ChunkReader, ChunkStream, joined, written};
 pub use self::ndjson::NdjsonStream;
 pub(crate) use self::ndjson::{LineParser, parse_json_line};
 pub(crate) use self::request::{Deadline, NDJSON, OCTET_STREAM, Request, TAR, segment};
@@ -235,7 +239,7 @@ impl Transport {
             headers.extend(request.headers);
         }
         let http_request = builder
-            .body(Full::new(request.body))
+            .body(Outgoing::from(request.body))
             .map_err(|e| Error::InvalidRequest(format!("{operation}: {e}")))?;
         sender.send_request(http_request).await.map_err(http_error)
     }
