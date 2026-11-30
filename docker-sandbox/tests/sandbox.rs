@@ -14,7 +14,7 @@ use docker_sandbox::kit::KitPackage;
 use docker_sandbox::sandbox::{
     CreateEvent, CreateRequest, CredentialsUpdate, CustomSecret, DeleteOptions, PortBinding,
     ProxiedKey, PullPolicy, SandboxState, Secret, ServiceCredential, SkillsMode, StartOptions,
-    Workspace,
+    UploadOptions, Workspace,
 };
 use docker_sandbox::{Background, Client, Error};
 use serde_json::json;
@@ -840,6 +840,150 @@ async fn host_directories_are_uploaded_under_their_name() {
         .await
         .unwrap_err();
     assert!(matches!(missing, Error::File { .. }));
+}
+
+/// A repository under `dir`, with what an upload of its contents keeps and
+/// leaves out.
+fn repository(dir: &std::path::Path) -> std::path::PathBuf {
+    let repo = dir.join("repo");
+    for (file, contents) in [
+        (".git/HEAD", "ref: refs/heads/main\n"),
+        ("src/main.rs", "fn main() {}\n"),
+        ("node_modules/left/index.js", "out\n"),
+        ("web/node_modules/kept.js", "kept\n"),
+        ("pkg/__pycache__/mod.pyc", "out\n"),
+        ("pkg/mod.py", "x = 1\n"),
+        ("run.log", "out\n"),
+    ] {
+        std::fs::create_dir_all(repo.join(file).parent().unwrap()).unwrap();
+        std::fs::write(repo.join(file), contents).unwrap();
+    }
+    std::os::unix::fs::symlink("src", repo.join("link")).unwrap();
+    repo
+}
+
+/// A daemon that takes every upload to `job-42`.
+fn uploading() -> FakeDaemon {
+    FakeDaemon::builder()
+        .route(
+            "PUT",
+            "/sandbox/job-42/files",
+            Reply::json(200, &json!({ "message": "files copied" })),
+        )
+        .start()
+}
+
+/// The options leaving out the dependencies, caches and logs of
+/// [`repository`].
+fn left_out() -> UploadOptions {
+    UploadOptions::default().with_exclude(["node_modules", "**/__pycache__", "*.log"])
+}
+
+#[tokio::test]
+async fn the_contents_of_a_directory_are_uploaded_less_what_is_left_out() {
+    let source = tempfile::tempdir().unwrap();
+    let repo = repository(source.path());
+    let daemon = uploading();
+    let client = connect(&daemon).await;
+    let sandbox = client.sandbox("job-42");
+
+    sandbox
+        .upload_dir_contents(&repo, "/work", &left_out())
+        .await
+        .unwrap();
+    let sent = daemon.request("PUT", "/sandbox/job-42/files");
+    assert_eq!(sent.query()["path"], "/work");
+    assert_eq!(sent.headers["transfer-encoding"], "chunked");
+    let entries = tar_entries(&sent.body);
+    let paths: Vec<&str> = entries
+        .iter()
+        .map(|entry| entry.0.trim_end_matches('/'))
+        .collect();
+    // No entry for the directory itself, nor for `/work`; `.git` and a
+    // `node_modules` the pattern does not name are kept; links stay links.
+    assert_eq!(
+        paths,
+        [
+            ".git",
+            ".git/HEAD",
+            "link",
+            "pkg",
+            "pkg/mod.py",
+            "src",
+            "src/main.rs",
+            "web",
+            "web/node_modules",
+            "web/node_modules/kept.js"
+        ]
+    );
+    let main = entries
+        .iter()
+        .find(|entry| entry.0 == "src/main.rs")
+        .unwrap();
+    assert_eq!(main.2, b"fn main() {}\n");
+
+    // Nothing is left out by default.
+    sandbox
+        .upload_dir_contents(&repo, "/work", &UploadOptions::default())
+        .await
+        .unwrap();
+    let uploads: Vec<_> = daemon
+        .requests()
+        .into_iter()
+        .filter(|r| r.method == "PUT")
+        .collect();
+    assert!(
+        tar_entries(&uploads[1].body)
+            .iter()
+            .any(|entry| entry.0 == "run.log")
+    );
+}
+
+#[tokio::test]
+async fn an_upload_of_contents_is_refused_before_it_is_sent_or_cut_when_unreadable() {
+    let source = tempfile::tempdir().unwrap();
+    let repo = repository(source.path());
+    let daemon = uploading();
+    let client = connect(&daemon).await;
+    let sandbox = client.sandbox("job-42");
+
+    let invalid = UploadOptions::default().with_exclude(["/node_modules"]);
+    let error = sandbox
+        .upload_dir_contents(&repo, "/work", &invalid)
+        .await
+        .unwrap_err();
+    assert!(matches!(error, Error::InvalidRequest(_)), "{error}");
+    let error = sandbox
+        .upload_dir_contents(repo.join("run.log"), "/work", &left_out())
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(error, Error::InvalidRequest(ref m) if m.contains("is not a directory")),
+        "{error}"
+    );
+    let error = sandbox
+        .upload_dir_contents(repo.join("absent"), "/work", &left_out())
+        .await
+        .unwrap_err();
+    assert!(matches!(error, Error::File { .. }), "{error}");
+    assert!(daemon.requests().iter().all(|r| r.method != "PUT"));
+
+    // A directory the host cannot read cuts the upload.
+    let locked = repo.join("pkg");
+    std::fs::set_permissions(&locked, std::os::unix::fs::PermissionsExt::from_mode(0o000)).unwrap();
+    let readable = std::fs::read_dir(&locked).is_ok();
+    let result = sandbox
+        .upload_dir_contents(&repo, "/work", &left_out())
+        .await;
+    std::fs::set_permissions(&locked, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    // Root reads it all the same.
+    if !readable {
+        let error = result.unwrap_err();
+        assert!(
+            matches!(error, Error::File { ref path, .. } if *path == repo),
+            "{error}"
+        );
+    }
 }
 
 #[tokio::test]

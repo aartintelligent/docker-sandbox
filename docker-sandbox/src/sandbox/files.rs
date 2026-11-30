@@ -7,7 +7,9 @@
 //! archive of a host directory is written while it is sent, chunked as the
 //! CLI sends it (`cp-to-a` of the audit), and a downloaded archive is
 //! extracted as it arrives, so that a transfer holds a few chunks in memory
-//! whatever its size. Single files and the archives given or returned as
+//! whatever its size. The contents of a host directory go without the
+//! directory itself, its entries at the root of the archive, less those the
+//! patterns of [`UploadOptions`] leave out (`exclude.rs`). Single files and the archives given or returned as
 //! `Bytes` stay in memory. Host file access runs on the blocking thread pool.
 
 use std::fmt;
@@ -21,6 +23,7 @@ use bytes::Bytes;
 use futures_core::Stream;
 
 use super::Sandbox;
+use super::exclude::{Pattern, UploadOptions};
 use crate::error::{Error, Result};
 use crate::transport::{BodyChunks, ChunkReader, ChunkStream, Request, TAR, joined, written};
 
@@ -207,6 +210,55 @@ impl Sandbox {
         sent
     }
 
+    /// Copies the contents of the host directory `host_dir` into the
+    /// existing directory `dir` of the sandbox, without the directory itself,
+    /// less the entries `options` leave out:
+    /// `upload_dir_contents("./repo", "/work", &options)` turns
+    /// `./repo/src/main.rs` into `/work/src/main.rs`. A directory left out
+    /// takes everything under it; nothing else is left out, `.git` included.
+    /// Symbolic links are copied as links, the entries of a directory in the
+    /// order of their names. The archive is written while it is sent, a few
+    /// chunks at a time, and holds no entry for `dir` itself, whose owner and
+    /// mode stay as they are.
+    ///
+    /// ```no_run
+    /// # async fn run(sandbox: docker_sandbox::sandbox::Sandbox) -> docker_sandbox::Result<()> {
+    /// use docker_sandbox::sandbox::UploadOptions;
+    ///
+    /// let options = UploadOptions::default().with_exclude(["node_modules", "target", "**/__pycache__"]);
+    /// sandbox.upload_dir_contents("./repo", "/work", &options).await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Fails with [`Error::InvalidRequest`] if a pattern of `options` cannot
+    /// be read or `host_dir` is not a directory, before anything is sent,
+    /// then as [`Sandbox::upload_dir`].
+    pub async fn upload_dir_contents(
+        &self,
+        host_dir: impl AsRef<Path>,
+        dir: &str,
+        options: &UploadOptions,
+    ) -> Result<()> {
+        let patterns = options.patterns()?;
+        let host_dir = host_dir.as_ref().to_owned();
+        let root = host_dir.clone();
+        let canonical = blocking(move || contents_root(&root)).await?;
+        let (archive, task) = written(move |writer| {
+            let mut builder = tar::Builder::new(writer);
+            builder.follow_symlinks(false);
+            append_contents(&mut builder, &canonical, &mut PathBuf::new(), &patterns)?;
+            builder.into_inner().map(drop)
+        });
+        let sent = self.upload_chunks(dir, archive).await;
+        // A host file that cannot be read cut the request: its error says
+        // more than the cut connection.
+        joined(task, &host_dir).await?;
+        sent
+    }
+
     /// Copies the directory or file at `path` of the sandbox into the host
     /// directory `host_dir`, created when missing:
     /// `download_dir("/work/out", "./results")` creates `./results/out`.
@@ -336,6 +388,51 @@ fn archive_root(host_dir: &Path) -> Result<(PathBuf, PathBuf)> {
         Error::InvalidRequest(format!("{} has no directory name", host_dir.display()))
     })?;
     Ok((canonical, name))
+}
+
+/// The real path of `host_dir`, whose contents are uploaded.
+fn contents_root(host_dir: &Path) -> Result<PathBuf> {
+    let canonical = host_dir.canonicalize().map_err(|source| Error::File {
+        path: host_dir.to_owned(),
+        source,
+    })?;
+    if !canonical.is_dir() {
+        return Err(Error::InvalidRequest(format!(
+            "{} is not a directory, whose contents an upload takes",
+            host_dir.display()
+        )));
+    }
+    Ok(canonical)
+}
+
+/// Appends to `builder` the entries of the directory `root`/`relative`,
+/// under their path relative to `root`, in the order of their names, less
+/// those `patterns` match, and the contents of each directory kept. A name
+/// that is not UTF-8 is matched in its lossy form and archived as it is.
+fn append_contents<W: io::Write>(
+    builder: &mut tar::Builder<W>,
+    root: &Path,
+    relative: &mut PathBuf,
+    patterns: &[Pattern],
+) -> io::Result<()> {
+    let mut entries = std::fs::read_dir(root.join(&*relative))?.collect::<io::Result<Vec<_>>>()?;
+    entries.sort_by_key(std::fs::DirEntry::file_name);
+    for entry in entries {
+        relative.push(entry.file_name());
+        let names: Vec<String> = relative
+            .iter()
+            .map(|name| name.to_string_lossy().into_owned())
+            .collect();
+        let components: Vec<&str> = names.iter().map(String::as_str).collect();
+        if !patterns.iter().any(|pattern| pattern.matches(&components)) {
+            builder.append_path_with_name(entry.path(), &*relative)?;
+            if entry.file_type()?.is_dir() {
+                append_contents(builder, root, relative, patterns)?;
+            }
+        }
+        relative.pop();
+    }
+    Ok(())
 }
 
 /// Extracts the archive `archive` reads into `host_dir`, created when
