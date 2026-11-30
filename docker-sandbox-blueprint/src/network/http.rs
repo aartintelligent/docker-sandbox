@@ -2,10 +2,12 @@
 //!
 //! A `network-policy@1` mixin holds hosts only, so the HTTP rules of a spec
 //! are not part of its kit: the launch applies them through the policy API
-//! of the daemon once the sandbox runs, scoped to the sandbox, as
+//! of the daemon once the sandbox is created and before it starts, scoped to
+//! the sandbox, as
 //! `sbx policy allow network --sandbox <name> <host> --method … --path …`
 //! does. They go with the sandbox (the `network` suite of the audit). As
-//! they come after the start, they do not cover the install commands. Each
+//! they come after the creation, they do not cover the install commands; the
+//! startup commands get them (`kit-startup-order` of the audit). Each
 //! rule names its methods: a rule without one was not measured.
 
 use docker_sandbox::policy::{HostPattern, RuleChange};
@@ -45,10 +47,10 @@ pub struct HttpRuleReport {
 
 impl SandboxSpec {
     /// Allows the HTTP requests of `methods` (`GET`, `POST`, …) to `path`
-    /// (`/v1/**`, `/**` for every path) on `hosts`. Applied once the sandbox
-    /// runs, the rule does not cover the install commands; as an allowance,
-    /// it restricts nothing while the global policy of the daemon allows
-    /// every host.
+    /// (`/v1/**`, `/**` for every path) on `hosts`. Applied before the
+    /// sandbox starts, the rule covers its startup commands, not its install
+    /// commands; as an allowance, it restricts nothing while the global
+    /// policy of the daemon allows every host.
     #[must_use]
     pub fn with_http_allow(
         mut self,
@@ -62,8 +64,8 @@ impl SandboxSpec {
     }
 
     /// Refuses the HTTP requests of `methods` to `path` on `hosts`, whatever
-    /// else allows them. Applied once the sandbox runs, the rule does not
-    /// cover the install commands.
+    /// else allows them. Applied before the sandbox starts, the rule covers
+    /// its startup commands, not its install commands.
     #[must_use]
     pub fn with_http_deny(
         mut self,

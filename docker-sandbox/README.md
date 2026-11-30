@@ -68,10 +68,10 @@ and the proxy writes the key into the requests to the hosts of the key.
 
 [`docker-sandbox-blueprint`](../docker-sandbox-blueprint/README.md) puts these
 steps together: a `SandboxSpec` says what the sandbox receives, checked before
-anything is created, and one call launches it, forging its kit, creating and
-starting the sandbox, applying its network rules and pushing its keys to the
-proxy. The `Lease` it returns owns the sandbox, and a launch given up on the
-way removes what it created:
+anything is created, and one call launches it, forging its kit, creating the
+sandbox, applying its network rules, pushing its keys to the proxy and
+starting it. The `Lease` it returns owns the sandbox, and a launch given up
+on the way removes what it created:
 
 ```rust,ignore
 use std::time::Duration;

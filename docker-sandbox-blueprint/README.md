@@ -47,7 +47,7 @@ crate adds no call to the daemon of its own:
 | `with_workspace`, `with_cloned_workspace` | `with_workspace`, `with_cloned_workspace` |
 | `with_mount` | `with_additional_workspace` |
 | `with_network_allow`, `with_network_deny` | a generated `network-policy@1` mixin |
-| `with_http_allow`, `with_http_deny` | sandbox rules of the policy API on methods and paths, applied once it runs |
+| `with_http_allow`, `with_http_deny` | sandbox rules of the policy API on methods and paths, applied before it starts |
 | `with_key` | `ProxiedKey::for_service` or `ProxiedKey::new`; an `optional()` key is left out without a value, or when no kit declares its service |
 | `with_agent_keys`, `with_keys_of` | an optional key for each variable the agent of the spec, or the agent given, reads a key from, as its profile says (`Agent::keys`); `Keys::from_env(&spec)` reads their values |
 | `with_mcp` | `Mixin::mcp` |
@@ -59,8 +59,9 @@ The network rules are those of a mixin: the daemon creates them with the
 sandbox and removes them with it, and they apply from its creation on, the
 install commands of every kit of the sandbox included. A mixin holds hosts
 only: the HTTP rules, on methods and paths, are applied through the policy API
-once the sandbox runs, scoped to it, and go with it too; they do not cover the
-install commands. A refusal wins over any allowance, and while a global rule
+once the sandbox is created and before it starts, scoped to it, and go with it
+too; they cover its startup commands, not its install commands. A refusal wins
+over any allowance, and while a global rule
 of the daemon allows every host, an allowance restricts nothing: the report of
 the launch says so.
 
@@ -123,7 +124,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
    covers one of them is refused;
 5. create the sandbox with the variables, tokens, placeholders, workspace,
    mounts and resources;
-6. start it, which runs its startup commands, and push its keys to the proxy;
+6. apply its HTTP rules and push its keys to the proxy, then start it, which
+   runs its startup commands with both in place;
 7. return the `Lease`, which holds its session.
 
 Nothing is written on the host at any step. A failure once the sandbox
