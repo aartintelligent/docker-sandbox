@@ -10,13 +10,13 @@ mod support;
 
 use std::time::Duration;
 
-use docker_sandbox::Error;
 use docker_sandbox::kit::KitPackage;
 use docker_sandbox::sandbox::{
     CreateEvent, CreateRequest, CredentialsUpdate, CustomSecret, DeleteOptions, PortBinding,
     ProxiedKey, PullPolicy, SandboxState, Secret, ServiceCredential, SkillsMode, StartOptions,
     Workspace,
 };
+use docker_sandbox::{Background, Client, Error};
 use serde_json::json;
 use support::{FakeDaemon, Reply, connect, sandbox_json, tar_entries, tar_with_file};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -345,6 +345,54 @@ async fn a_program_waits_for_the_creations_it_gave_up() {
         .filter(|r| r.method == "DELETE")
         .collect();
     assert_eq!(deleted.len(), 1, "deleted before the wait ended");
+}
+
+#[tokio::test]
+async fn clients_given_one_background_are_waited_for_together() {
+    let daemon = FakeDaemon::builder()
+        .route(
+            "POST",
+            "/sandbox",
+            creation_stream().with_body_after(Duration::from_millis(300)),
+        )
+        .route("DELETE", "/sandbox/job-42", Reply::empty(204))
+        .start();
+    let background = Background::default();
+    let shared = || async {
+        Client::builder()
+            .with_socket(daemon.socket())
+            .with_background(background.clone())
+            .connect()
+            .await
+            .unwrap()
+    };
+    let (first, second) = (shared().await, shared().await);
+    let alone = connect(&daemon).await;
+    let given_up = tokio::time::timeout(
+        Duration::from_millis(100),
+        first.sandboxes().create(&request()),
+    )
+    .await;
+    assert!(given_up.is_err(), "the creation was still running");
+    // The creation of the first client counts for the second, not for a
+    // client of its own.
+    assert_eq!(
+        (second.background().pending(), alone.background().pending()),
+        (1, 0)
+    );
+    tokio::time::timeout(Duration::from_secs(5), second.background().wait())
+        .await
+        .unwrap();
+    assert_eq!(background.pending(), 0);
+    assert_eq!(
+        daemon
+            .requests()
+            .iter()
+            .filter(|r| r.method == "DELETE")
+            .count(),
+        1,
+        "deleted before the wait ended"
+    );
 }
 
 #[tokio::test]
