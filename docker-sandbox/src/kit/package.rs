@@ -399,6 +399,11 @@ impl KitPackage {
     /// Loads the package images that the daemon does not hold yet. Returns the
     /// number of archives loaded.
     ///
+    /// An image is known by its name alone: one the daemon holds under that
+    /// name is kept, whatever its content. The daemon refuses a kit whose
+    /// image is not the one its artifact locks, so a name must name one
+    /// content, as the names of the images `docker-sandbox-kit` forges do.
+    ///
     /// # Errors
     ///
     /// Fails if an archive cannot be read or is rejected by the daemon.
