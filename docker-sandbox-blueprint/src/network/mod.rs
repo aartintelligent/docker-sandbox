@@ -10,6 +10,12 @@
 //! refusal wins over any allowance (the `network` suite of the audit), so a
 //! refusal that covers the host of a key or of an MCP server of the spec is
 //! refused before the sandbox is created.
+//!
+//! While a global rule of the daemon allows every host (`**`, the default
+//! policy of `sbx`), the allowances of a spec restrict nothing: the report of
+//! the launch warns of it, and a spec that refuses an open policy is not
+//! launched at all. The global policy is the user's: the crate reads it and
+//! never changes it.
 
 mod host;
 mod http;
@@ -46,6 +52,10 @@ pub(crate) struct Network {
     /// HTTP requests refused, applied before the sandbox starts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) http_deny: Vec<HttpRule>,
+    /// Whether the launch fails while a global rule of the daemon allows
+    /// every host.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) refuse_open_policy: bool,
 }
 
 /// The network rules of a launch, as its report shows them.
@@ -68,12 +78,19 @@ pub struct NetworkReport {
 }
 
 impl Network {
-    /// Whether the spec names no rule.
+    /// Whether the spec names no rule and refuses no policy.
     pub(crate) fn is_empty(&self) -> bool {
         self.allow.is_empty()
             && self.deny.is_empty()
             && self.http_allow.is_empty()
             && self.http_deny.is_empty()
+            && !self.refuse_open_policy
+    }
+
+    /// Whether the spec allows hosts or HTTP requests, which restrict
+    /// nothing under an open global policy.
+    fn allows(&self) -> bool {
+        !self.allow.is_empty() || !self.http_allow.is_empty()
     }
 }
 
@@ -96,6 +113,41 @@ impl SandboxSpec {
     #[must_use]
     pub fn with_network_deny(mut self, hosts: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.network.deny.extend(hosts.into_iter().map(Into::into));
+        self
+    }
+
+    /// Refuses to launch the sandbox while a global rule of the daemon
+    /// allows every host (`**`, the default policy of `sbx`), under which the
+    /// allowances of the spec would restrict nothing. The launch reads the
+    /// global policy before it forges or creates anything, whether the spec
+    /// allows hosts or not, and fails with [`Error::OpenPolicy`];
+    /// [`SandboxSpec::check`] fails the same way.
+    ///
+    /// The option refuses that rule and promises nothing more: what the
+    /// allowances of a sandbox let through under another global policy was
+    /// not measured, and the user may change the global policy once the
+    /// sandbox runs.
+    ///
+    /// ```no_run
+    /// # async fn run(client: docker_sandbox::Client) -> docker_sandbox_blueprint::Result<()> {
+    /// use docker_sandbox_blueprint::prelude::*;
+    ///
+    /// let spec = SandboxSpec::agent(Agent::Shell)
+    ///     .with_network_allow(["api.example.com"])
+    ///     .with_open_policy_refused();
+    /// let lease = match spec.launch(&client, "job-42", &Keys::new()).await {
+    ///     // Nothing was created: the error names the global rule,
+    ///     // `default-allow-all` on a daemon left as installed.
+    ///     Err(Error::OpenPolicy { .. }) => return Ok(()),
+    ///     launched => launched?,
+    /// };
+    /// lease.shutdown().await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn with_open_policy_refused(mut self) -> Self {
+        self.network.refuse_open_policy = true;
         self
     }
 
@@ -174,32 +226,49 @@ impl SandboxSpec {
         Ok(())
     }
 
+    /// The name of the global rule of the daemon that allows every host, if
+    /// one does, read only when the spec allows hosts or refuses an open
+    /// policy.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OpenPolicy`] when the spec refuses an open policy and such a
+    /// rule exists, [`Error::Client`] when the policy cannot be read.
+    pub(crate) async fn open_policy(&self, client: &Client) -> Result<Option<String>> {
+        if !self.network.allows() && !self.network.refuse_open_policy {
+            return Ok(None);
+        }
+        let rules = client.policy().rules().await?;
+        let open = rules
+            .rules
+            .into_iter()
+            .find(|rule| {
+                rule.decision == Decision::Allow
+                    && rule.scope.as_deref() == Some("global")
+                    && rule.resource_type.as_deref() == Some("network")
+                    && rule.resources.iter().any(|resource| resource == "**")
+            })
+            .map(|rule| rule.name);
+        match open {
+            Some(rule) if self.network.refuse_open_policy => Err(Error::OpenPolicy { rule }),
+            open => Ok(open),
+        }
+    }
+
     /// The network rules of a launch, with a warning when the global policy
     /// of the daemon allows every host: the allowances of the spec then
-    /// restrict nothing. The policy is read only when the spec allows hosts.
+    /// restrict nothing.
+    ///
+    /// # Errors
+    ///
+    /// As [`SandboxSpec::open_policy`].
     pub(crate) async fn network_report(&self, client: &Client) -> Result<NetworkReport> {
-        let warning = if self.network.allow.is_empty() && self.network.http_allow.is_empty() {
-            None
-        } else {
-            let rules = client.policy().rules().await?;
-            rules
-                .rules
-                .iter()
-                .find(|rule| {
-                    rule.decision == Decision::Allow
-                        && rule.scope.as_deref() == Some("global")
-                        && rule.resource_type.as_deref() == Some("network")
-                        && rule.resources.iter().any(|resource| resource == "**")
-                })
-                .map(|rule| {
-                    format!(
-                        "the global rule {} of the daemon allows every host: the allowances of \
-                         the spec restrict nothing, only its refusals keep the sandbox from a \
-                         host",
-                        rule.name
-                    )
-                })
-        };
+        let warning = self.open_policy(client).await?.map(|rule| {
+            format!(
+                "the global rule {rule} of the daemon allows every host: the allowances of the \
+                 spec restrict nothing, only its refusals keep the sandbox from a host"
+            )
+        });
         Ok(NetworkReport {
             allow: self.network.allow.clone(),
             deny: self.network.deny.clone(),

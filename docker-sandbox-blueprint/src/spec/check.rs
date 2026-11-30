@@ -78,6 +78,10 @@ impl SandboxSpec {
     ///   primary one;
     /// - every mixin one the forge takes.
     ///
+    /// A spec that refuses an open policy
+    /// ([`SandboxSpec::with_open_policy_refused`]) also reads the global
+    /// network policy of the daemon, as its launch does.
+    ///
     /// ```no_run
     /// # async fn run(client: docker_sandbox::Client) -> docker_sandbox_blueprint::Result<()> {
     /// use docker_sandbox_blueprint::SandboxSpec;
@@ -92,12 +96,18 @@ impl SandboxSpec {
     /// # Errors
     ///
     /// Returns [`Error::InvalidSpec`](crate::Error::InvalidSpec) for a rule
-    /// the spec breaks, [`Error::Kit`](crate::Error::Kit) when a mixin or an
-    /// MCP server is not one the forge takes or the forge refuses the kit,
-    /// and [`Error::Client`](crate::Error::Client) when the daemon cannot be
+    /// the spec breaks, [`Error::OpenPolicy`](crate::Error::OpenPolicy) when
+    /// it refuses an open policy and a global rule of the daemon allows
+    /// every host, [`Error::Kit`](crate::Error::Kit) when a mixin or an MCP
+    /// server is not one the forge takes or the forge refuses the kit, and
+    /// [`Error::Client`](crate::Error::Client) when the daemon cannot be
     /// read.
     pub async fn check(&self, client: &Client) -> Result<()> {
-        if let Kit::Forge(forge) = self.kit(client)? {
+        let kit = self.kit(client)?;
+        if self.network.refuse_open_policy {
+            self.open_policy(client).await?;
+        }
+        if let Kit::Forge(forge) = kit {
             forge.check().await?;
         }
         Ok(())

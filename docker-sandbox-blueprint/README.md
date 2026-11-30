@@ -48,6 +48,7 @@ crate adds no call to the daemon of its own:
 | `with_mount` | `with_additional_workspace` |
 | `with_network_allow`, `with_network_deny` | a generated `network-policy@1` mixin |
 | `with_http_allow`, `with_http_deny` | sandbox rules of the policy API on methods and paths, applied before it starts |
+| `with_open_policy_refused` | a launch refused while a global rule of the daemon allows every host |
 | `with_key` | `ProxiedKey::for_service` or `ProxiedKey::new`; an `optional()` key is left out without a value, or when no kit declares its service |
 | `with_agent_keys`, `with_keys_of` | an optional key for each variable the agent of the spec, or the agent given, reads a key from, as its profile says (`Agent::keys`); `Keys::from_env(&spec)` reads their values |
 | `with_mcp` | `Mixin::mcp` |
@@ -63,7 +64,12 @@ once the sandbox is created and before it starts, scoped to it, and go with it
 too; they cover its startup commands, not its install commands. A refusal wins
 over any allowance, and while a global rule
 of the daemon allows every host, an allowance restricts nothing: the report of
-the launch says so.
+the launch says so. A spec that says `with_open_policy_refused()` is not
+launched at all under such a rule: the launch reads the global policy before
+it forges or creates anything and fails with `Error::OpenPolicy`, which names
+the rule. The option promises no more than that refusal, as what the
+allowances let through under another global policy was not measured; the
+global policy is the user's, and the crate never changes it.
 
 ## Checked before it is launched
 
@@ -114,7 +120,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `spec.launch(&client, name, &keys)` applies a spec in seven steps:
 
-1. check the spec and the values of its keys;
+1. check the spec and the values of its keys, and read the global network
+   policy when the spec allows hosts or refuses an open policy;
 2. forge its kit in memory, the base kit rebuilt from its image, its mixins,
    the mixin of its network rules and the one of its MCP servers;
 3. draw a token for each MCP server of the host, 32 bytes of `/dev/urandom`
@@ -217,7 +224,8 @@ A mixin is `{"dir"}` or `{"reference", "descriptor"}`, the workspace
 an MCP server its JSON form by kind. A compiled package as base kit is
 `{"package": dir}`, in place of `agent` or `base`. The HTTP rules are
 `network.http_allow` and `network.http_deny`, each `[{"hosts", "methods",
-"path"?}]`, the path `/**` when none is given.
+"path"?}]`, the path `/**` when none is given; `network.refuse_open_policy`
+is `with_open_policy_refused()`.
 
 ## Scope
 

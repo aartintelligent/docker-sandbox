@@ -57,7 +57,7 @@ use crate::network::Network;
 /// | `mixins` | `{"dir"}` or `{"reference", "descriptor"}` | `Mixin::read` or `Mixin::new` |
 /// | `workspace` | `{"mount": dir}` or `{"clone": repository}` | `with_workspace` or `with_cloned_workspace` |
 /// | `mounts` | `{"dir", "read_only"?, "at"?}` | `with_additional_workspace` |
-/// | `network` | `{"allow"?, "deny"?}`, host patterns | a generated `network-policy@1` mixin |
+/// | `network` | `{"allow"?, "deny"?}`, host patterns; `"http_allow"?`, `"http_deny"?`; `"refuse_open_policy"?`, boolean | a generated `network-policy@1` mixin; sandbox rules of the policy API; a launch refused under an open global policy |
 /// | `keys` | [`KeySpec`] | `ProxiedKey` |
 /// | `mcp` | [`McpServer`] | `Mixin::mcp` |
 /// | `env` | name → value | `with_envs`, in clear in the request: never a secret |

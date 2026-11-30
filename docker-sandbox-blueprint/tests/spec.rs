@@ -156,6 +156,72 @@ async fn the_kit_policy_of_the_daemon_and_the_forge_refuse_a_spec() {
 }
 
 #[tokio::test]
+async fn a_spec_refusing_an_open_policy_is_checked_against_the_global_policy() {
+    /// A daemon whose global policy holds the rule `name` on `hosts`.
+    fn global(name: &str, hosts: &[&str]) -> FakeDaemon {
+        permissive()
+            .route(
+                "GET",
+                "/policy/network/rules",
+                Reply::json(
+                    200,
+                    &json!({ "rules": [{
+                        "id": name, "name": name, "decision": "allow",
+                        "actions": ["net:connect:tcp"], "resources": hosts,
+                        "resource_type": "network", "scope": "global"
+                    }] }),
+                ),
+            )
+            .start()
+    }
+    let spec = SandboxSpec::agent(Agent::Shell).with_open_policy_refused();
+    let open = global("default-allow-all", &["**"]);
+    let error = spec.check(&connect(&open).await).await.unwrap_err();
+    assert!(
+        matches!(error, Error::OpenPolicy { ref rule, .. } if rule == "default-allow-all"),
+        "{error}"
+    );
+    let closed = global("allow-github", &["github.com"]);
+    spec.check(&connect(&closed).await).await.unwrap();
+    assert_eq!(
+        closed
+            .requests()
+            .iter()
+            .filter(|r| r.path() == "/policy/network/rules")
+            .count(),
+        1,
+        "read once, without any allowance"
+    );
+
+    // A rule the spec breaks is named before the policy is read.
+    let error = spec
+        .clone()
+        .with_network_allow(["api.example.com/v1"])
+        .check(&connect(&open).await)
+        .await
+        .unwrap_err();
+    assert!(matches!(error, Error::InvalidSpec(_)), "{error}");
+    let reads = open
+        .requests()
+        .iter()
+        .filter(|r| r.path() == "/policy/network/rules")
+        .count();
+    assert_eq!(reads, 1, "the second check did not read the policy");
+
+    // The JSON form of the option, which no mixin carries.
+    let read: SandboxSpec = serde_json::from_value(json!({
+        "agent": "shell",
+        "network": { "refuse_open_policy": true }
+    }))
+    .unwrap();
+    assert_eq!(read, spec);
+    assert_eq!(
+        serde_json::to_value(&spec).unwrap()["network"],
+        json!({ "refuse_open_policy": true })
+    );
+}
+
+#[tokio::test]
 async fn a_rule_a_spec_breaks_is_named_before_the_daemon_is_asked() {
     let daemon = permissive().start();
     let client = connect(&daemon).await;
